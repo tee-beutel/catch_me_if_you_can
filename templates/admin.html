@@ -10,6 +10,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@700&family=Roboto:wght@400;700;900&display=swap" rel="stylesheet">
     <!-- Leaflet CSS für die Karte -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
     <style>
         body { font-family: 'Roboto', Arial, sans-serif; padding: 20px; max-width: 950px; margin: auto; background-color: #f4f7f6; color: #333; }
         h1, h2, h3, h4 { font-family: 'Roboto Slab', serif; font-weight: 700; color: #049EAB; margin-top: 0; }
@@ -108,6 +110,9 @@
             margin-bottom: 0; 
             padding-bottom: 0; 
         }
+        .nextbike-station-icon, .nextbike-cluster-icon, .custom-admin-icon { background: transparent; border: none; }
+        .token-badge-admin { display: inline-block; background: #fff7ed; border: 1px solid #fdba74; color: #c2410c; padding: 2px 8px; border-radius: 12px; font-size: 0.72em; font-weight: 900; margin-left: 6px; vertical-align: middle; }
+        .pu-chip-admin { display: inline-block; background: #ecfeff; border: 1px solid #06b6d4; color: #0e7490; padding: 2px 7px; border-radius: 10px; font-size: 0.8em; font-weight: bold; margin-right: 4px; margin-top: 3px; }
 
         @media (max-width: 768px) {
             body { padding: 10px; }
@@ -155,6 +160,8 @@
                 {% if req.detected_actual_timestamp %}<span class="gps-delayed-badge" style="background: #16a34a; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.8em; font-weight: bold; margin-right: 5px;">✅ Team war vor Ort (Tatsächliche Zeit: {{ req.detected_actual_timestamp | iso_time }}, Haltestelle war aktiv – Eintrag > 5 Min. verzögert)</span>{% endif %}
                 {% if req.type == 'stop' %}
                     Team <b>{{ req.team_name }}</b> möchte Haltestelle <b>{{ req.stop }}</b> gutschreiben.
+                {% elif req.type == 'admin_catch' %}
+                    👑 <b>Admin-Fang-Meldung</b> von <b>{{ req.hunter_name or req.team_name }}</b>: Hat dieses Team den Admin gefangen?
                 {% else %}
                     Meldung von <b>{{ req.reporter_name }}</b>: <b>{{ req.hunter_name }}</b> fängt <b>{{ req.prey_name }}</b>.
                 {% endif %}
@@ -179,11 +186,19 @@
                 {% if entry.deactivated %}<span style="color:red; font-size: 0.7em;">(DEAKTIVIERT)</span>{% endif %}  
                 — {{ entry.score }} Punkte
                 <span class="role-badge {{ 'badge-catcher' if entry.role == 'fänger' else 'badge-runner' if entry.role == 'läufer' else 'badge-keine' }}">{{ entry.role }}</span>
+                <span class="token-badge-admin">🪙 {{ entry.tokens | default(0) }} Tokens</span>
                 {% if enable_swap and phase in ['pre_game', 'game'] and not roles_swapped and not entry.deactivated and entry.next_role != 'keine' %}
                     <span style="font-size: 0.6em; color: #888; font-weight: normal; margin-left: 5px; text-transform: uppercase;">(Danach: {{ entry.next_role }})</span>
                 {% endif %}
             </div>
             <div class="team-details">
+                {% if entry.active_powerups and entry.active_powerups|length > 0 %}
+                <div><b>Aktive Powerups:</b>
+                    {% for pu in entry.active_powerups %}
+                    <span class="pu-chip-admin">⚡ {{ pu.name }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
                 <div><b>Erreichte Haltestellen:</b>
                     {% if entry.stops %}{{ entry.stops | join(', ') }}{% else %}<i>Keine</i>{% endif %}
                 </div>
@@ -389,7 +404,14 @@
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
     <script>
+        const APP_PREFIX = (typeof window.__APP_PREFIX__ === 'string' ? window.__APP_PREFIX__ : '') || {{ request.script_root | tojson }};
+        function apiUrl(path) {
+            const p = String(APP_PREFIX || '').replace(/\/+$/, '');
+            return p + (path.startsWith('/') ? path : '/' + path);
+        }
+        const adminNextbikeEnabled = {{ 'true' if nextbike_enabled else 'false' }};
         const enableSwap = {{ 'true' if enable_swap else 'false' }};
         const baseStopPoints = {{ points_stop_reached | default(2) }};
         function formatStopPoints(factor) {
@@ -756,6 +778,7 @@
                         lastTeamLocations = data.team_locations;
                         updateTeamMap(lastTeamLocations);
                     }
+                    renderAdminOwnMarker(data.admin_location);
                     if (data.geofence_outer || data.geofence_exclusion) {
                         renderAdminGeofences(data.geofence_outer, data.geofence_exclusion);
                     }
@@ -854,14 +877,23 @@
                     manualPointsHtml = `<div><b>Manuelle Korrektur:</b> ${ptsStr} Punkte</div>`;
                 }
 
+                let activePuHtml = '';
+                if (entry.active_powerups && entry.active_powerups.length > 0) {
+                    const chips = entry.active_powerups.map(pu => `<span class="pu-chip-admin">⚡ ${escapeHtml(pu.name)}</span>`).join('');
+                    activePuHtml = `<div><b>Aktive Powerups:</b> ${chips}</div>`;
+                }
+                const tokensBadge = `<span class="token-badge-admin">🪙 ${entry.tokens !== undefined ? entry.tokens : 0} Tokens</span>`;
+
                 html += `
                 <div class="team-rank">
                     <div class="team-score">
                         ${idx + 1}. ${escapeHtml(entry.display_name)} ${deactBadge} — ${entry.score} Punkte
                         <span class="role-badge ${badgeClass}">${escapeHtml(entry.role)}</span>
+                        ${tokensBadge}
                         ${nextRoleBadge}
                     </div>
                     <div class="team-details">
+                        ${activePuHtml}
                         <div><b>Erreichte Haltestellen:</b> ${stopsText}</div>
                         <div><b>Andere Teams gefangen:</b> ${caughtText}</div>
                         <div><b>Gefangen worden von:</b> ${caughtByText}</div>
@@ -885,9 +917,14 @@
                     let lateBadge = req.is_late ? `<span class="late-badge">[ZU SPÄT EINGETRAGEN]</span> ` : '';
                     let gpsWaitBadge = req.gps_check_until ? `<span class="gps-wait-badge">⏳ 1-Min. GPS-Nachprüfung läuft...</span> ` : '';
                     let delayedBadge = req.detected_actual_timestamp ? `<span class="gps-delayed-badge" style="background: #16a34a; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.8em; font-weight: bold; margin-right: 5px;">✅ Team war vor Ort (Tatsächliche Zeit: ${escapeHtml(formatIsoTime(req.detected_actual_timestamp))}, Haltestelle war aktiv – Eintrag &gt; 5 Min. verzögert)</span> ` : '';
-                    let text = req.type === 'stop'
-                        ? `${lateBadge}${gpsWaitBadge}${delayedBadge}Team <b>${escapeHtml(req.team_name || req.team)}</b> möchte Haltestelle <b>${escapeHtml(req.stop)}</b> gutschreiben.`
-                        : `${lateBadge}${delayedBadge}Meldung von <b>${escapeHtml(req.reporter_name || req.reporter)}</b>: <b>${escapeHtml(req.hunter_name || req.hunter)}</b> fängt <b>${escapeHtml(req.prey_name || req.prey)}</b>.`;
+                    let text = '';
+                    if (req.type === 'stop') {
+                        text = `${lateBadge}${gpsWaitBadge}${delayedBadge}Team <b>${escapeHtml(req.team_name || req.team)}</b> möchte Haltestelle <b>${escapeHtml(req.stop)}</b> gutschreiben.`;
+                    } else if (req.type === 'admin_catch') {
+                        text = `${lateBadge}👑 <b>Admin-Fang-Meldung</b> von <b>${escapeHtml(req.hunter_name || req.team_name)}</b>: Hat dieses Team den Admin gefangen?`;
+                    } else {
+                        text = `${lateBadge}${delayedBadge}Meldung von <b>${escapeHtml(req.reporter_name || req.reporter)}</b>: <b>${escapeHtml(req.hunter_name || req.hunter)}</b> fängt <b>${escapeHtml(req.prey_name || req.prey)}</b>.`;
+                    }
                     
                     html += `
                     <div class="req-item">
@@ -1078,6 +1115,120 @@
 
         // Initiale Renderung der Historie nach dem Laden
         renderHistory(allActionLogs);
+
+        // --- ADMIN-STANDORT MARKER ---
+        let adminSelfMapMarker = null;
+        function renderAdminOwnMarker(admLoc) {
+            if (!admLoc || admLoc.lat === undefined || admLoc.lon === undefined) {
+                if (adminSelfMapMarker) { adminMap.removeLayer(adminSelfMapMarker); adminSelfMapMarker = null; }
+                return;
+            }
+            const icon = L.divIcon({
+                className: 'custom-admin-icon',
+                html: '<div style="background:#f59e0b; width:26px; height:26px; border-radius:50%; border:3px solid #78350f; box-shadow:0 0 10px rgba(245,158,11,0.8); display:flex; align-items:center; justify-content:center; font-size:14px;">👑</div>',
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
+            });
+            const updStr = admLoc.updated_at ? new Date(admLoc.updated_at * 1000).toLocaleTimeString('de-DE') : '';
+            const popup = `<div style="text-align:center;"><b>👑 Admin-Standort</b><br><span style="font-size:0.85em; color:#666;">Letztes Signal: ${updStr}</span></div>`;
+            if (adminSelfMapMarker) {
+                adminSelfMapMarker.setLatLng([admLoc.lat, admLoc.lon]).setPopupContent(popup);
+            } else {
+                adminSelfMapMarker = L.marker([admLoc.lat, admLoc.lon], { icon: icon, zIndexOffset: 2000 }).bindPopup(popup).addTo(adminMap);
+            }
+        }
+
+        // --- ADMIN NEXTBIKE KARTEN-LAYER ---
+        let adminNextbikeLayer = null;
+        let adminNextbikePollTimer = null;
+        let showAdminNextbike = false;
+
+        function createAdminNextbikeLayer() {
+            if (typeof L.markerClusterGroup === 'function') {
+                return L.markerClusterGroup({
+                    disableClusteringAtZoom: 15,
+                    maxClusterRadius: 45,
+                    iconCreateFunction: function(cluster) {
+                        return L.divIcon({
+                            html: `<div style="background:#0052A5; color:white; border:2px solid white; border-radius:50%; width:30px; height:30px; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:12px;">${cluster.getChildCount()}</div>`,
+                            className: 'nextbike-cluster-icon',
+                            iconSize: [30, 30]
+                        });
+                    }
+                });
+            }
+            return L.layerGroup();
+        }
+
+        function fetchAdminNextbikeLive() {
+            if (!showAdminNextbike || !adminNextbikeEnabled) return;
+            fetch(apiUrl('/api/nextbike/live?admin_slug={{ admin_url }}'))
+                .then(r => r.json())
+                .then(data => {
+                    if (!data || !data.success || !data.enabled) return;
+                    if (!adminNextbikeLayer) adminNextbikeLayer = createAdminNextbikeLayer().addTo(adminMap);
+                    adminNextbikeLayer.clearLayers();
+                    const tsStr = data.updated_at ? new Date(data.updated_at).toLocaleTimeString('de-DE') : '';
+                    const markers = [];
+                    (data.places || []).forEach(p => {
+                        const popup = `<div style="text-align:center;"><b style="color:#0052A5;">🚲 ${escapeHtml(p.name || 'Nextbike')}</b><br>Verfügbare Räder: <b>${p.bikes}</b>${p.is_station ? `<br>Freie Bügel: <b>${p.free_racks}</b>` : ''}${tsStr ? `<br><span style="font-size:0.78em; color:#888;">Stand: ${tsStr}</span>` : ''}</div>`;
+                        if (p.is_station) {
+                            const empty = (p.bikes || 0) === 0;
+                            const icon = L.divIcon({
+                                className: 'nextbike-station-icon',
+                                html: `<div style="background:${empty ? '#cbd5e1' : '#0052A5'}; color:${empty ? '#475569' : 'white'}; border:${empty ? '2px dashed #64748b' : '2px solid white'}; border-radius:50%; width:24px; height:24px; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:11px;">${p.bikes}</div>`,
+                                iconSize: [24, 24], iconAnchor: [12, 12]
+                            });
+                            markers.push(L.marker([p.lat, p.lon], { icon: icon }).bindPopup(popup));
+                        } else {
+                            markers.push(L.circleMarker([p.lat, p.lon], { radius: 5, color: '#0052A5', fillColor: '#0052A5', fillOpacity: 0.85, weight: 1.5 }).bindPopup(popup));
+                        }
+                    });
+                    if (typeof adminNextbikeLayer.addLayers === 'function') adminNextbikeLayer.addLayers(markers);
+                    else markers.forEach(m => adminNextbikeLayer.addLayer(m));
+                })
+                .catch(e => console.error('Admin Nextbike Fehler:', e));
+        }
+
+        function setAdminNextbikeToggle(enabled) {
+            showAdminNextbike = Boolean(enabled);
+            try { localStorage.setItem('catchme_admin_nextbike_layer', showAdminNextbike ? '1' : '0'); } catch (e) {}
+            if (showAdminNextbike) {
+                if (!adminNextbikeLayer) adminNextbikeLayer = createAdminNextbikeLayer().addTo(adminMap);
+                else if (!adminMap.hasLayer(adminNextbikeLayer)) adminNextbikeLayer.addTo(adminMap);
+                fetchAdminNextbikeLive();
+                if (!adminNextbikePollTimer) adminNextbikePollTimer = setInterval(fetchAdminNextbikeLive, 45000);
+            } else {
+                if (adminNextbikePollTimer) { clearInterval(adminNextbikePollTimer); adminNextbikePollTimer = null; }
+                if (adminNextbikeLayer) {
+                    adminNextbikeLayer.clearLayers();
+                    if (adminMap.hasLayer(adminNextbikeLayer)) adminMap.removeLayer(adminNextbikeLayer);
+                }
+            }
+        }
+
+        if (adminNextbikeEnabled) {
+            let savedAdminNb = false;
+            try { savedAdminNb = (localStorage.getItem('catchme_admin_nextbike_layer') === '1'); } catch (e) {}
+            const adminNbControl = L.Control.extend({
+                options: { position: 'topleft' },
+                onAdd: function() {
+                    const container = L.DomUtil.create('div', 'leaflet-bar');
+                    container.style.background = 'white';
+                    container.style.padding = '6px 10px';
+                    container.style.fontSize = '12px';
+                    container.style.boxShadow = '0 1px 5px rgba(0,0,0,0.3)';
+                    container.style.borderRadius = '4px';
+                    container.innerHTML = `<label style="margin:0; display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="admin-nextbike-toggle" ${savedAdminNb ? 'checked' : ''} style="margin:0;"><span style="font-weight:bold; color:#0052A5;">🚲 Nextbike</span></label>`;
+                    L.DomEvent.disableClickPropagation(container);
+                    L.DomEvent.disableScrollPropagation(container);
+                    container.querySelector('#admin-nextbike-toggle').addEventListener('change', e => setAdminNextbikeToggle(e.target.checked));
+                    return container;
+                }
+            });
+            adminMap.addControl(new adminNbControl());
+            if (savedAdminNb) setAdminNextbikeToggle(true);
+        }
     </script>
 </body>
 </html>

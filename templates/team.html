@@ -4,8 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>{{ team_name }} - Catch Me</title>
+    <link rel="manifest" href="{{ request.script_root }}/team/{{ slug }}/manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="#049EAB">
+    <link rel="apple-touch-icon" href="{{ request.script_root }}/static/Logo_RGB_ohne_UZ_NI01.png">
     <!-- Leaflet CSS für die Karte -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com">
     <link href="https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@700&family=Roboto:wght@400;700;900&display=swap" rel="stylesheet">
@@ -100,6 +107,48 @@
             100% { transform: scale(1); box-shadow: 0 0 6px #e11d48; }
         }
         .custom-team-icon { background: transparent; border: none; }
+        .nextbike-station-icon, .nextbike-cluster-icon, .custom-construction-icon, .custom-radar-icon, .custom-admin-icon { background: transparent; border: none; }
+        .powerup-alarm-banner {
+            padding: 12px 14px;
+            text-align: center;
+            font-weight: 700;
+            font-size: 0.9em;
+            line-height: 1.4;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+            border-bottom: 2px solid rgba(0,0,0,0.2);
+        }
+        .powerup-shop-card {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-left: 4px solid #EB6502;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 10px;
+        }
+        .powerup-shop-card.locked {
+            opacity: 0.65;
+            border-left-color: #94a3b8;
+        }
+        .token-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #fff7ed;
+            border: 2px solid #EB6502;
+            color: #c2410c;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-weight: 900;
+            font-size: 0.95em;
+        }
+        .push-status-pill {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.78em;
+            font-weight: 900;
+            text-transform: uppercase;
+        }
     </style>
 </head>
 <body>
@@ -143,6 +192,9 @@
     <div class="geofence-warn-banner" id="geofence-warning-banner">
         ⚠️ SPIELFELD VERLASSEN ODER SPERRZONE BETRETEN! Kehrt sofort ins Spielgebiet zurück!
     </div>
+
+    <!-- POWERUP ALARME (ZWANGSAUSSTIEG, PLATTFUSS, KOPFGELD) -->
+    <div id="powerup-alarm-container" style="z-index: 1998;"></div>
 
     <!-- GEWINNER ANZEIGE (Global für beide Rollen sichtbar) -->
     {% if phase == 'finished' %}
@@ -251,6 +303,20 @@
                         {% endfor %}
                     </select>
                     <button class="btn btn-vcd-orange" onclick="reportCatch('fänger')" {% if phase != 'game' and phase != 'post_game' %}disabled{% endif %}>Fang melden</button>
+
+                    {% if powerup_shop_enabled %}
+                    <!-- FÄNGER POWERUP-SHOP -->
+                    <div id="powerup-shop-section" style="margin-top: 30px; background: white; border: 2px solid #EB6502; border-radius: 8px; padding: 15px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 2px solid #EB6502; padding-bottom: 10px; margin-bottom: 12px;">
+                            <h3 style="margin: 0; border: none; padding: 0; color: #EB6502;">⚡ Powerup-Shop</h3>
+                            <span class="token-pill" id="token-balance-pill">🪙 0 Tokens</span>
+                        </div>
+                        <div id="active-powerups-panel" style="margin-bottom: 12px;"></div>
+                        <div id="powerup-shop-catalog">
+                            <p style="color: #666; font-size: 0.9em;">Shop wird geladen...</p>
+                        </div>
+                    </div>
+                    {% endif %}
                 
                 {% else %}
                     <!-- KEINE ROLLE KONTROLLEN -->
@@ -273,6 +339,63 @@
                     <div id="my-pending-requests" style="display: none; margin-top: 20px;"></div>
                 </div>
                 
+               <!-- BROWSER-BENACHRICHTIGUNGEN (WEB PUSH) -->
+               <div style="background: #f0f9ff; border: 1px solid #049EAB; padding: 15px; border-radius: 8px; width: 100%; box-sizing: border-box; margin-top: 30px; text-align: left;">
+                   <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+                       <h4 style="margin: 0; color: #049EAB;">🔔 Browser-Benachrichtigungen</h4>
+                       <span id="push-status-badge" class="push-status-pill" style="background: #e2e8f0; color: #475569;">Deaktiviert</span>
+                   </div>
+                   <p style="font-size: 0.84em; color: #555; margin: 0 0 12px 0; line-height: 1.4;">
+                       Erhaltet sofortige Push-Benachrichtigungen für Powerup-Alarme, Fänge, Haltestellen und Spielphasen – auch wenn der Bildschirm aus ist.
+                   </p>
+                   <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+                       <button type="button" id="btn-enable-push" class="btn btn-vcd-green" onclick="enableWebPush()" style="margin: 0; flex: 1; min-width: 200px; padding: 10px 14px; font-size: 13px; border-radius: 4px;">
+                           🔔 Browser-Benachrichtigungen aktivieren
+                       </button>
+                       <button type="button" id="btn-test-push" class="btn" onclick="sendTestPush()" style="margin: 0; background: #049EAB; width: auto; padding: 10px 14px; font-size: 13px; border-radius: 4px;">
+                           📨 Testbenachrichtigung senden
+                       </button>
+                   </div>
+                   <button type="button" onclick="toggleIosPushHelp()" style="background: none; border: none; color: #049EAB; font-weight: bold; font-size: 0.84em; cursor: pointer; padding: 4px 0; text-decoration: underline;">
+                       📱 Hilfe für iPhone / iPad (iOS Home-Bildschirm) ▾
+                   </button>
+                   <div id="ios-push-help-box" style="display: none; background: white; border: 1px solid #049EAB; border-radius: 6px; padding: 10px 12px; margin-top: 8px; font-size: 0.82em; color: #333; line-height: 1.45;">
+                       <b>🍏 Wichtig für iPhones (iOS 16.4+):</b><br>
+                       Apple erlaubt Web-Push-Benachrichtigungen nur für Web-Apps auf dem Home-Bildschirm:<br>
+                       1. Öffnet diese Seite in <b>Safari</b>.<br>
+                       2. Tippt unten auf <b>Teilen</b> (Quadrat mit Pfeil nach oben) ➔ <b>„Zum Home-Bildschirm“</b>.<br>
+                       3. Startet die App über das neue Icon auf dem Home-Bildschirm und aktiviert danach hier die Benachrichtigungen.
+                   </div>
+
+                   <div style="margin-top: 12px; border-top: 1px solid #bae6fd; padding-top: 10px; display: flex; flex-direction: column; gap: 7px; font-size: 0.86em;">
+                       <b style="color: #0369a1;">Benachrichtigungs-Filter (für euer Team):</b>
+                       <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                           <input type="checkbox" class="push-pref-cb" data-pref="powerup_alarms" {% if push_preferences.get('powerup_alarms', True) %}checked{% endif %}>
+                           <span>Powerup-Alarme (Zwangsausstieg, Plattfuß, Kopfgeld auf euch)</span>
+                       </label>
+                       <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                           <input type="checkbox" class="push-pref-cb" data-pref="catch_events" {% if push_preferences.get('catch_events', True) %}checked{% endif %}>
+                           <span>Fang-Meldungen &amp; Bestätigungsanfragen (eigenes &amp; andere Teams)</span>
+                       </label>
+                       <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                           <input type="checkbox" class="push-pref-cb" data-pref="stop_events" {% if push_preferences.get('stop_events', True) %}checked{% endif %}>
+                           <span>Andere Teams erreichen eine Haltestelle</span>
+                       </label>
+                       <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                           <input type="checkbox" class="push-pref-cb" data-pref="bonus_stops" {% if push_preferences.get('bonus_stops', True) %}checked{% endif %}>
+                           <span>Bonus-Haltestellen geändert / neu ausgewürfelt</span>
+                       </label>
+                       <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                           <input type="checkbox" class="push-pref-cb" data-pref="phase_role_changes" {% if push_preferences.get('phase_role_changes', True) %}checked{% endif %}>
+                           <span>Spielphasen &amp; Halbzeit-Rollentausch</span>
+                       </label>
+                       <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                           <input type="checkbox" class="push-pref-cb" data-pref="gps_geofence_warnings" {% if push_preferences.get('gps_geofence_warnings', True) %}checked{% endif %}>
+                           <span>Geofence- &amp; GPS-Warnungen (eigenes Team)</span>
+                       </label>
+                   </div>
+               </div>
+
                <!-- TRACCAR CLIENT DOWNLOAD & CONFIG (FÜR ALLE TEAMS PFLICHT) -->
 <div style="text-align: center; margin: 40px 0 20px 0; display: flex; flex-direction: column; align-items: center; gap: 15px;">
 
@@ -369,13 +492,31 @@
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
     <script>
+        const APP_PREFIX = (typeof window.__APP_PREFIX__ === 'string' ? window.__APP_PREFIX__ : '') || {{ request.script_root | tojson }};
+        function apiUrl(path) {
+            const p = String(APP_PREFIX || '').replace(/\/+$/, '');
+            return p + (path.startsWith('/') ? path : '/' + path);
+        }
+
         const teamSlug = {{ slug | tojson }};
         const teamId = {{ team_id | tojson }};
         const teamName = {{ team_name | tojson }};
         const currentPhase = {{ phase | tojson }};
         const currentRole = {{ role | tojson }};
         const baseStopPoints = {{ points_stop_reached | default(2) }};
+        const nextbikeEnabled = {{ 'true' if nextbike_enabled else 'false' }};
+        const powerupShopEnabled = {{ 'true' if powerup_shop_enabled else 'false' }};
+
+        let cachedBlockedStops = {};
+        let cachedTelemetryScans = {};
+        let cachedActiveCatcherMission = null;
+        let cachedRadarStops = [];
+        let isSelectingCatcherStop = false;
+        let catcherStopMinDistanceKm = 3;
+        let latestPowerupStatus = null;
+        let tokenSecondsRemaining = null;
 
         function formatStopPoints(factor) {
             const pts = Number((factor * baseStopPoints).toFixed(2));
@@ -682,8 +823,13 @@
                         return r.json();
                     }).then(data => {
                         if (!data) return;
-                        const stops = Array.isArray(data) ? data : (data.stops || []);
+                        const dataStops = Array.isArray(data) ? data : (data.stops || []);
                         const bonusStops = new Set(data.bonus_stops || []);
+                        if (Array.isArray(data.blocked_stops)) {
+                            const blkMap = {};
+                            data.blocked_stops.forEach(b => { blkMap[b.stop] = b; });
+                            cachedBlockedStops = blkMap;
+                        }
                         if (data.geofence_outer || data.geofence_exclusion) {
                             renderGeofences(data.geofence_outer, data.geofence_exclusion);
                         }
@@ -694,12 +840,18 @@
                         let bounds = [];
                         const activeStopNames = new Set();
                         
-                        stops.forEach(stop => {
+                        dataStops.forEach(stop => {
                             activeStopNames.add(stop.name);
                             const isBonus = bonusStops.has(stop.name);
-                            optsHTML += `<option value="${escapeHtml(stop.name)}">${escapeHtml(stop.name)}</option>`;
+                            const blockedInfo = cachedBlockedStops[stop.name];
+                            const isBlocked = Boolean(blockedInfo);
+                            optsHTML += `<option value="${escapeHtml(stop.name)}">${escapeHtml(stop.name)}${isBlocked ? ' (🚧 Baustelle)' : ''}</option>`;
                             let btnHTML = '';
-                            if (currentPhase === 'pre_game') {
+                            if (isBlocked) {
+                                const remM = Math.floor((blockedInfo.remaining_sec || 0) / 60);
+                                const remS = (blockedInfo.remaining_sec || 0) % 60;
+                                btnHTML = `<div style="color:#b91c1c; font-weight:bold; font-size:0.9em; margin-top:4px;">🚧 Baustelle (noch ${remM}:${String(remS).padStart(2,'0')} Min.)</div>`;
+                            } else if (currentPhase === 'pre_game') {
                                 btnHTML = `<button class="btn btn-neutral" disabled style="padding: 10px; font-size: 12px; margin-top:0; background: #6c757d; color: white; cursor: not-allowed;">Erst ab Spielstart eintragbar</button>`;
                             } else {
                                 btnHTML = `<button class="btn btn-vcd-green" style="padding: 10px; font-size: 12px; margin-top:0;" onclick="requestStopFromMap('${encodeURIComponent(stop.name)}')">Hier eintragen</button>`;
@@ -726,7 +878,14 @@
                         `;
                         
                         let markerOpts = {};
-                        if (isBonus) {
+                        if (isBlocked) {
+                            markerOpts.icon = L.divIcon({
+                                className: 'custom-construction-icon',
+                                html: '<div style="background-color: #dc2626; width: 28px; height: 28px; border-radius: 50%; border: 3px solid #fef08a; box-shadow: 0 0 8px rgba(220,38,38,0.6); display: flex; align-items: center; justify-content: center; font-size: 15px;">🚧</div>',
+                                iconSize: [34, 34],
+                                iconAnchor: [17, 17]
+                            });
+                        } else if (isBonus) {
                             markerOpts.icon = L.divIcon({
                                 className: 'custom-bonus-stop-icon',
                                 html: '<div style="background-color: #e11d48; width: 28px; height: 28px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 10px #e11d48, 0 0 5px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; font-size: 15px; animation: pulse-bonus 1.5s infinite;">🎁</div>',
@@ -793,9 +952,10 @@
             }
         } else {
             // Fänger sehen immer alle Haltestellen
-            fetch('/api/all_stops?slug=' + encodeURIComponent(teamSlug)).then(r => r.json()).then(data => {
+            fetch(apiUrl('/api/all_stops?slug=' + encodeURIComponent(teamSlug))).then(r => r.json()).then(data => {
                     let bounds = [];
                     const activeStopNames = new Set();
+                    const myLoc = cachedVisibleLocations.find(loc => loc.is_self || loc.id === teamId);
                     
                     data.forEach(stop => {
                         activeStopNames.add(stop.name);
@@ -806,15 +966,41 @@
                             factorText = `<br><span style="color: #6c757d; font-weight: bold; font-size: 0.9em;">⚠️ Diese Haltestelle gibt ${formatStopPoints(stop.factor)}!</span>`;
                         }
 
+                        let missionBtnHtml = '';
+                        const isActiveMission = cachedActiveCatcherMission && cachedActiveCatcherMission.target_stop === stop.name;
+                        if (isActiveMission) {
+                            missionBtnHtml = `<br><button class="btn btn-vcd-green" style="padding: 8px 10px; font-size: 12px; margin-top: 6px;" onclick="requestStopFromMap('${encodeURIComponent(stop.name)}')">📍 Mission einreichen</button>`;
+                        } else if (isSelectingCatcherStop && currentPhase === 'game') {
+                            let distKm = null;
+                            if (myLoc && myLoc.lat && myLoc.lon) {
+                                distKm = haversineMetersJS(myLoc.lat, myLoc.lon, stop.lat, stop.lon) / 1000.0;
+                            }
+                            if (distKm !== null && distKm >= catcherStopMinDistanceKm) {
+                                const costVal = (latestPowerupStatus && latestPowerupStatus.catalog && latestPowerupStatus.catalog.catcher_stop) ? latestPowerupStatus.catalog.catcher_stop.cost : 18;
+                                missionBtnHtml = `<br><div style="color:#16a34a; font-size:0.85em; font-weight:bold; margin-top:4px;">Entfernung: ${distKm.toFixed(2)} km</div><button class="btn btn-vcd-orange" style="padding: 8px 10px; font-size: 12px; margin-top: 4px;" onclick="buyCatcherStopFromMap('${encodeURIComponent(stop.name)}')">🎯 Als Mission wählen (${costVal} Tokens)</button>`;
+                            } else if (distKm !== null) {
+                                missionBtnHtml = `<br><span style="color:#dc2626; font-size:0.85em; font-weight:bold;">Zu nah (${distKm.toFixed(2)} km &lt; ${catcherStopMinDistanceKm} km)</span>`;
+                            } else {
+                                missionBtnHtml = `<br><span style="color:#dc2626; font-size:0.85em;">Eigener GPS-Standort fehlt</span>`;
+                            }
+                        }
+
                         const popupContent = `
                             <div style="text-align:center; font-family: 'Roboto', sans-serif;">
                                 <b style="font-size: 1.1em; color: #049EAB;">${escapeHtml(stop.name)}</b>
-                                ${factorText}
+                                ${factorText}${missionBtnHtml}
                             </div>
                         `;
                         
                         let markerOpts = {};
-                        if (stop.factor > 1) {
+                        if (isActiveMission) {
+                            markerOpts.icon = L.divIcon({
+                                className: 'custom-factor-icon',
+                                html: '<div style="background-color: #16a34a; width: 28px; height: 28px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 10px #16a34a; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px;">🎯</div>',
+                                iconSize: [34, 34],
+                                iconAnchor: [17, 17]
+                            });
+                        } else if (stop.factor > 1) {
                             markerOpts.icon = L.divIcon({
                                 className: 'custom-factor-icon',
                                 html: '<div style="background-color: #EB6502; width: 24px; height: 24px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 6px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 12px;">⭐</div>',
@@ -918,6 +1104,19 @@
                     `;
                 }
 
+                let telemetryInfoHtml = '';
+                const tScan = cachedTelemetryScans && cachedTelemetryScans[loc.id];
+                if (tScan) {
+                    const spdText = (tScan.speed_kmh !== null && tScan.speed_kmh !== undefined) ? `${tScan.speed_kmh} km/h` : 'k. A.';
+                    const crsText = (tScan.course !== null && tScan.course !== undefined) ? `${tScan.course}°` : 'k. A.';
+                    telemetryInfoHtml = `
+                        <div style="margin-top: 6px; padding: 5px; background: #fff7ed; border: 1px solid #fdba74; border-radius: 4px; font-size: 0.82em;">
+                            📡 <b>Telemetrie-Scan</b><br>
+                            💨 ${spdText} · 🧭 ${crsText}
+                        </div>
+                    `;
+                }
+
                 const popupContent = `
                     <div style="text-align:center; font-family: 'Roboto', sans-serif; min-width: 145px;">
                         <b style="font-size: 1.15em; color: #333;">${isSelf ? '📍 Euer Standort (' + escapeHtml(loc.name) + ')' : escapeHtml(loc.name)}</b><br>
@@ -925,6 +1124,7 @@
                         <div style="margin-top: 6px; font-size: 0.82em; color: #666; border-top: 1px solid #ccc; padding-top: 4px;">
                             Letztes GPS-Signal:<br><b style="color: ${diffSec > 120 ? '#dc2626' : '#22c55e'};">${timeAgo}</b>
                         </div>
+                        ${telemetryInfoHtml}
                         ${reportCatchBtn}
                     </div>
                 `;
@@ -1005,8 +1205,18 @@
                         return;
                     }
 
+                    cachedTelemetryScans = data.telemetry_scans || {};
+                    if (Array.isArray(data.blocked_stops)) {
+                        const blkMap = {};
+                        data.blocked_stops.forEach(b => { blkMap[b.stop] = b; });
+                        cachedBlockedStops = blkMap;
+                    }
                     cachedVisibleLocations = data.locations || [];
                     renderTeamLocationsOnMap(cachedVisibleLocations);
+                    renderAdminLocationOverlay(data.admin_location);
+                    renderTelemetryRoutes(cachedTelemetryScans);
+                    renderActivePowerupAlarms(data.active_alarms || []);
+                    renderOwnPowerupOverlays(data.active_own_powerups || []);
 
                     // Geofence-Warnbanner
                     const gfWarnBanner = document.getElementById('geofence-warning-banner');
@@ -1067,7 +1277,7 @@
         }
 
         function sendStopRequest(stopName) {
-            fetch('/api/request_stop', {
+            fetch(apiUrl('/api/request_stop'), {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ slug: teamSlug, stop: stopName })
             }).then(r => r.json()).then(d => {
@@ -1077,6 +1287,7 @@
                     if (select) select.value = "";
                     loadStopsMap();
                     fetchTicker();
+                    fetchPowerupsStatus();
                 } else { alert(d.error || 'Fehler!'); }
             }).catch(() => alert('Netzwerkfehler!'));
         }
@@ -1380,6 +1591,795 @@
         updateOpponentCatches(initialOpponentCatches);
         
         setInterval(fetchTicker, 10000);
+
+        // --- GEODÄTISCHE HILFSFUNKTION ---
+        function haversineMetersJS(lat1, lon1, lat2, lon2) {
+            const R = 6371000;
+            const toRad = d => d * Math.PI / 180;
+            const phi1 = toRad(lat1), phi2 = toRad(lat2);
+            const dphi = toRad(lat2 - lat1), dlam = toRad(lon2 - lon1);
+            const a = Math.sin(dphi / 2) ** 2 + Math.cos(phi1) * Math.cos(phi2) * Math.sin(dlam / 2) ** 2;
+            return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        // --- NEXTBIKE KARTEN-LAYER ---
+        let nextbikeLayerGroup = null;
+        let nextbikePollTimer = null;
+        let showNextbikeLayer = false;
+
+        function createNextbikeLayerGroup() {
+            if (typeof L.markerClusterGroup === 'function') {
+                return L.markerClusterGroup({
+                    disableClusteringAtZoom: 15,
+                    maxClusterRadius: 45,
+                    iconCreateFunction: function(cluster) {
+                        const count = cluster.getChildCount();
+                        return L.divIcon({
+                            html: `<div style="background:#0052A5; color:white; border:2px solid white; border-radius:50%; width:30px; height:30px; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:12px; box-shadow:0 2px 6px rgba(0,0,0,0.4);">${count}</div>`,
+                            className: 'nextbike-cluster-icon',
+                            iconSize: [30, 30]
+                        });
+                    }
+                });
+            }
+            return L.layerGroup();
+        }
+
+        function fetchNextbikeLive() {
+            if (!showNextbikeLayer || !nextbikeEnabled || currentPhase === 'finished') return;
+            fetch(apiUrl('/api/nextbike/live?slug=' + encodeURIComponent(teamSlug)))
+                .then(r => r.json())
+                .then(data => {
+                    if (!data || !data.success || !data.enabled) return;
+                    if (!nextbikeLayerGroup) {
+                        nextbikeLayerGroup = createNextbikeLayerGroup().addTo(map);
+                    }
+                    nextbikeLayerGroup.clearLayers();
+                    const tsStr = data.updated_at ? new Date(data.updated_at).toLocaleTimeString('de-DE') : '';
+                    const markers = [];
+                    (data.places || []).forEach(p => {
+                        const popup = `
+                            <div style="font-family:'Roboto',sans-serif; text-align:center; min-width:140px;">
+                                <b style="color:#0052A5;">🚲 ${escapeHtml(p.name || 'Nextbike')}</b><br>
+                                <span style="font-size:0.9em;">Verfügbare Räder: <b>${p.bikes}</b></span><br>
+                                ${p.is_station ? `<span style="font-size:0.85em; color:#555;">Freie Bügel: <b>${p.free_racks}</b></span><br>` : `<span style="font-size:0.8em; color:#0052A5;">Free-Floating Rad</span><br>`}
+                                ${tsStr ? `<span style="font-size:0.75em; color:#888;">Stand: ${tsStr}</span>` : ''}
+                            </div>
+                        `;
+                        if (p.is_station) {
+                            const empty = (p.bikes || 0) === 0;
+                            const bg = empty ? '#cbd5e1' : '#0052A5';
+                            const fg = empty ? '#475569' : 'white';
+                            const border = empty ? '2px dashed #64748b' : '2px solid white';
+                            const icon = L.divIcon({
+                                className: 'nextbike-station-icon',
+                                html: `<div style="background:${bg}; color:${fg}; border:${border}; border-radius:50%; width:24px; height:24px; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:11px; box-shadow:0 1px 5px rgba(0,0,0,0.4); opacity:${empty ? 0.8 : 1};">${p.bikes}</div>`,
+                                iconSize: [24, 24],
+                                iconAnchor: [12, 12]
+                            });
+                            markers.push(L.marker([p.lat, p.lon], { icon: icon }).bindPopup(popup));
+                        } else {
+                            markers.push(L.circleMarker([p.lat, p.lon], {
+                                radius: 5,
+                                color: '#0052A5',
+                                fillColor: '#0052A5',
+                                fillOpacity: 0.85,
+                                weight: 1.5
+                            }).bindPopup(popup));
+                        }
+                    });
+                    if (typeof nextbikeLayerGroup.addLayers === 'function') {
+                        nextbikeLayerGroup.addLayers(markers);
+                    } else {
+                        markers.forEach(m => nextbikeLayerGroup.addLayer(m));
+                    }
+                })
+                .catch(e => console.error('Nextbike Live Fehler:', e));
+        }
+
+        function setNextbikeToggle(enabled) {
+            showNextbikeLayer = Boolean(enabled);
+            try { localStorage.setItem('catchme_nextbike_layer', showNextbikeLayer ? '1' : '0'); } catch (e) {}
+            if (showNextbikeLayer) {
+                if (!nextbikeLayerGroup) {
+                    nextbikeLayerGroup = createNextbikeLayerGroup().addTo(map);
+                } else if (!map.hasLayer(nextbikeLayerGroup)) {
+                    nextbikeLayerGroup.addTo(map);
+                }
+                fetchNextbikeLive();
+                if (!nextbikePollTimer) {
+                    nextbikePollTimer = setInterval(fetchNextbikeLive, 45000);
+                }
+            } else {
+                if (nextbikePollTimer) {
+                    clearInterval(nextbikePollTimer);
+                    nextbikePollTimer = null;
+                }
+                if (nextbikeLayerGroup) {
+                    nextbikeLayerGroup.clearLayers();
+                    if (map.hasLayer(nextbikeLayerGroup)) map.removeLayer(nextbikeLayerGroup);
+                }
+            }
+        }
+
+        if (nextbikeEnabled && currentPhase !== 'finished') {
+            let savedNb = false;
+            try { savedNb = (localStorage.getItem('catchme_nextbike_layer') === '1'); } catch (e) {}
+            const nextbikeControl = L.Control.extend({
+                options: { position: 'topleft' },
+                onAdd: function() {
+                    const container = L.DomUtil.create('div', 'leaflet-bar');
+                    container.style.background = 'white';
+                    container.style.padding = '6px 10px';
+                    container.style.fontSize = '12px';
+                    container.style.boxShadow = '0 1px 5px rgba(0,0,0,0.3)';
+                    container.style.borderRadius = '4px';
+                    container.innerHTML = `
+                        <label style="margin: 0; display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none;">
+                            <input type="checkbox" id="show-nextbike-toggle" ${savedNb ? 'checked' : ''} style="margin: 0; cursor: pointer;">
+                            <span style="font-weight: bold; color: #0052A5;">🚲 Nextbike</span>
+                        </label>
+                    `;
+                    L.DomEvent.disableClickPropagation(container);
+                    L.DomEvent.disableScrollPropagation(container);
+                    container.querySelector('#show-nextbike-toggle').addEventListener('change', function(e) {
+                        setNextbikeToggle(e.target.checked);
+                    });
+                    return container;
+                }
+            });
+            map.addControl(new nextbikeControl());
+            if (savedNb) setNextbikeToggle(true);
+        }
+
+        // --- POWERUP KARTEN-OVERLAYS & ALARME ---
+        let adminMarker = null;
+        let telemetryLayerGroup = L.layerGroup().addTo(map);
+        let radarLayerGroup = L.layerGroup().addTo(map);
+        let catcherExclusionCircle = null;
+        let flatTireStationMarker = null;
+        let seenAlarmIds = new Set();
+
+        function renderAdminLocationOverlay(admLoc) {
+            if (!admLoc || currentPhase === 'finished') {
+                if (adminMarker) { map.removeLayer(adminMarker); adminMarker = null; }
+                return;
+            }
+            const icon = L.divIcon({
+                className: 'custom-admin-icon',
+                html: '<div style="background:#f59e0b; width:28px; height:28px; border-radius:50%; border:3px solid #78350f; box-shadow:0 0 10px rgba(245,158,11,0.8); display:flex; align-items:center; justify-content:center; font-size:15px;">👑</div>',
+                iconSize: [34, 34],
+                iconAnchor: [17, 17]
+            });
+            const updStr = admLoc.updated_at ? new Date(admLoc.updated_at * 1000).toLocaleTimeString('de-DE') : '';
+            const popup = `<div style="text-align:center; font-family:'Roboto',sans-serif;"><b style="color:#b45309; font-size:1.1em;">👑 Admin (Live)</b><br><span style="font-size:0.85em; color:#555;">Stand: ${updStr}</span></div>`;
+            if (adminMarker) {
+                adminMarker.setLatLng([admLoc.lat, admLoc.lon]);
+                adminMarker.setPopupContent(popup);
+            } else {
+                adminMarker = L.marker([admLoc.lat, admLoc.lon], { icon: icon, zIndexOffset: 2200 }).bindPopup(popup).addTo(map);
+            }
+        }
+
+        function renderTelemetryRoutes(scans) {
+            telemetryLayerGroup.clearLayers();
+            if (!scans || currentPhase === 'finished') return;
+            for (const tid in scans) {
+                const sc = scans[tid];
+                if (sc && Array.isArray(sc.route) && sc.route.length >= 2) {
+                    const latlngs = sc.route.map(pt => [pt.lat, pt.lon]);
+                    L.polyline(latlngs, {
+                        color: '#7c3aed',
+                        weight: 4,
+                        opacity: 0.75,
+                        dashArray: '6, 6'
+                    }).bindTooltip(`📡 Route ${escapeHtml(sc.team_name || tid)}`).addTo(telemetryLayerGroup);
+                }
+            }
+        }
+
+        function renderRadarStopsOnMap(radarStops) {
+            radarLayerGroup.clearLayers();
+            if (!Array.isArray(radarStops) || radarStops.length === 0 || currentPhase === 'finished') return;
+            radarStops.forEach(s => {
+                const icon = L.divIcon({
+                    className: 'custom-radar-icon',
+                    html: `<div style="background:${s.is_bonus ? '#e11d48' : '#0284c7'}; width:26px; height:26px; border-radius:50%; border:3px solid #fef08a; box-shadow:0 0 8px rgba(2,132,199,0.7); display:flex; align-items:center; justify-content:center; font-size:13px; color:white;">${s.is_bonus ? '🎁' : '📡'}</div>`,
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+                const popup = `
+                    <div style="text-align:center; font-family:'Roboto',sans-serif;">
+                        <b style="color:#0284c7;">📡 Radar: ${escapeHtml(s.name)}</b><br>
+                        <span style="font-size:0.85em; color:#555;">Aktive Läufer-Haltestelle${s.is_bonus ? ' (🎁 Bonus!)' : ''}</span>
+                    </div>
+                `;
+                L.marker([s.lat, s.lon], { icon: icon, zIndexOffset: 1800 }).bindPopup(popup).addTo(radarLayerGroup);
+            });
+        }
+
+        function renderOwnPowerupOverlays(activeOwn) {
+            const cm = (activeOwn || []).find(p => p.powerup_type === 'catcher_stop');
+            cachedActiveCatcherMission = cm || null;
+            const radar = (activeOwn || []).find(p => p.powerup_type === 'reveal_stops');
+            cachedRadarStops = (radar && radar.payload && Array.isArray(radar.payload.stops)) ? radar.payload.stops : [];
+            renderRadarStopsOnMap(cachedRadarStops);
+
+            if (isSelectingCatcherStop) {
+                const myLoc = cachedVisibleLocations.find(loc => loc.is_self || loc.id === teamId);
+                if (myLoc && myLoc.lat && myLoc.lon) {
+                    const radMeters = catcherStopMinDistanceKm * 1000;
+                    if (catcherExclusionCircle) {
+                        catcherExclusionCircle.setLatLng([myLoc.lat, myLoc.lon]);
+                        catcherExclusionCircle.setRadius(radMeters);
+                    } else {
+                        catcherExclusionCircle = L.circle([myLoc.lat, myLoc.lon], {
+                            radius: radMeters,
+                            color: '#dc2626',
+                            fillColor: '#dc2626',
+                            fillOpacity: 0.12,
+                            weight: 2,
+                            dashArray: '6, 4',
+                            interactive: false
+                        }).addTo(map);
+                    }
+                }
+            } else if (catcherExclusionCircle) {
+                map.removeLayer(catcherExclusionCircle);
+                catcherExclusionCircle = null;
+            }
+        }
+
+        function renderActivePowerupAlarms(alarms) {
+            const container = document.getElementById('powerup-alarm-container');
+            if (!container) return;
+            if (!alarms || alarms.length === 0 || currentPhase === 'finished') {
+                container.innerHTML = '';
+                if (flatTireStationMarker) { map.removeLayer(flatTireStationMarker); flatTireStationMarker = null; }
+                return;
+            }
+
+            let html = '';
+            let activeFlatStation = null;
+            let triggeredVibration = false;
+
+            alarms.forEach(al => {
+                if (!seenAlarmIds.has(al.id) && (al.powerup_type === 'force_exit' || (al.powerup_type === 'nextbike_flat_tire' && !al.acknowledged))) {
+                    seenAlarmIds.add(al.id);
+                    triggeredVibration = true;
+                }
+                if (al.powerup_type === 'force_exit') {
+                    const hint = (al.payload && al.payload.show_30min_rule_hint)
+                        ? '<div style="font-size:0.85em; font-weight:normal; margin-top:4px;">Hinweis: Bei einem Verkehrsmittel mit 30-Min.-Takt gilt die Ausnahme bis zum nächsten Knotenpunkt.</div>'
+                        : '';
+                    html += `
+                        <div class="powerup-alarm-banner" style="background:#b91c1c; color:white;">
+                            <div>🚨 <b>ZWANGSAUSSTIEG!</b> Steigt an der nächsten Haltestelle sofort aus!</div>
+                            ${hint}
+                            <button type="button" onclick="acknowledgePowerup('${encodeURIComponent(al.id)}', 'acknowledged')" style="margin-top:8px; background:white; color:#b91c1c; border:none; padding:7px 14px; border-radius:4px; font-weight:900; cursor:pointer;">✅ Verstanden / Ausgestiegen</button>
+                        </div>
+                    `;
+                } else if (al.powerup_type === 'nextbike_flat_tire') {
+                    const st = (al.payload && al.payload.station) || {};
+                    const stName = escapeHtml(st.name || 'Nextbike-Station');
+                    if (al.runner_response === 'bike_yes') {
+                        activeFlatStation = st;
+                        const remM = Math.floor((al.remaining_sec || 0) / 60);
+                        const remS = (al.remaining_sec || 0) % 60;
+                        html += `
+                            <div class="powerup-alarm-banner" style="background:#0052A5; color:white;">
+                                🚲 <b>PLATTFUSS AKTIV:</b> Stellt euer Nextbike an <b>${stName}</b> ab (noch ${remM}:${String(remS).padStart(2,'0')} Min.). Danach 5 Min. keine neue Ausleihe!
+                            </div>
+                        `;
+                    } else {
+                        html += `
+                            <div class="powerup-alarm-banner" style="background:#0052A5; color:white;">
+                                <div>🚲 <b>PLATTFUSS-ALARM!</b> Fahrt ihr aktuell ein Nextbike? Wenn ja, müsst ihr es sofort an Station <b>${stName}</b> (${st.distance_m || '?'}m) abstellen!</div>
+                                <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:8px;">
+                                    <button type="button" onclick="acknowledgePowerup('${encodeURIComponent(al.id)}', 'bike_yes')" style="background:#AEC905; color:#222; border:none; padding:7px 12px; border-radius:4px; font-weight:900; cursor:pointer;">🚲 Ja, wir fahren Fahrrad – fahren zur Station</button>
+                                    <button type="button" onclick="acknowledgePowerup('${encodeURIComponent(al.id)}', 'bike_no')" style="background:white; color:#0052A5; border:none; padding:7px 12px; border-radius:4px; font-weight:900; cursor:pointer;">🚶 Nein, kein Fahrrad – kein Effekt</button>
+                                </div>
+                            </div>
+                        `;
+                    }
+                } else if (al.powerup_type === 'bounty') {
+                    const fromStr = al.active_from ? new Date(al.active_from).toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' }) : '';
+                    const expStr = al.expires_at ? new Date(al.expires_at).toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' }) : '';
+                    const extraPts = (al.payload && al.payload.extra_points) || 3;
+                    html += `
+                        <div class="powerup-alarm-banner" style="background:#7c3aed; color:white;">
+                            🎯 <b>KOPFGELD AUF EUCH AKTIVIERT!</b> ${al.is_counting ? `Läuft AKTIV bis ${expStr} Uhr` : `Zählt ab ${fromStr} Uhr für 15 Minuten (bis ${expStr} Uhr)`} (+${extraPts} Extrapunkte für Fänger)!
+                        </div>
+                    `;
+                }
+            });
+
+            container.innerHTML = html;
+            if (triggeredVibration && navigator.vibrate) {
+                try { navigator.vibrate([300, 120, 300, 120, 400]); } catch (e) {}
+            }
+
+            if (activeFlatStation && activeFlatStation.lat && activeFlatStation.lon) {
+                const icon = L.divIcon({
+                    className: 'nextbike-station-icon',
+                    html: '<div style="background:#0052A5; color:white; border:3px solid #facc15; border-radius:50%; width:30px; height:30px; display:flex; align-items:center; justify-content:center; font-size:16px; box-shadow:0 0 12px #0052A5;">🚲</div>',
+                    iconSize: [36, 36],
+                    iconAnchor: [18, 18]
+                });
+                const popup = `<div style="text-align:center;"><b>🚲 Zwangsrückgabe-Station</b><br>${escapeHtml(activeFlatStation.name)}</div>`;
+                if (flatTireStationMarker) {
+                    flatTireStationMarker.setLatLng([activeFlatStation.lat, activeFlatStation.lon]).setPopupContent(popup);
+                } else {
+                    flatTireStationMarker = L.marker([activeFlatStation.lat, activeFlatStation.lon], { icon: icon, zIndexOffset: 2300 }).bindPopup(popup).addTo(map);
+                }
+            } else if (flatTireStationMarker) {
+                map.removeLayer(flatTireStationMarker);
+                flatTireStationMarker = null;
+            }
+        }
+
+        function acknowledgePowerup(encodedId, responseVal) {
+            const purchaseId = decodeURIComponent(encodedId);
+            fetch(apiUrl('/api/powerups/acknowledge'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ slug: teamSlug, purchase_id: purchaseId, response: responseVal })
+            })
+            .then(r => r.json())
+            .then(d => {
+                if (d && d.success) {
+                    fetchTeamLiveLocations();
+                    fetchPowerupsStatus();
+                    fetchTicker();
+                } else {
+                    alert((d && d.error) || 'Fehler beim Bestätigen.');
+                }
+            })
+            .catch(() => alert('Netzwerkfehler!'));
+        }
+
+        // --- POWERUP SHOP (FÄNGER) ---
+        function formatCountdownSec(sec) {
+            if (sec === null || sec === undefined) return '';
+            const s = Math.max(0, Math.floor(sec));
+            const m = Math.floor(s / 60);
+            const r = s % 60;
+            return `${m}:${String(r).padStart(2, '0')}`;
+        }
+
+        function updateTokenPillText() {
+            const pill = document.getElementById('token-balance-pill');
+            if (!pill || !latestPowerupStatus || !latestPowerupStatus.tokens) return;
+            const bal = latestPowerupStatus.tokens.balance || 0;
+            if (currentPhase === 'game' && tokenSecondsRemaining !== null) {
+                pill.textContent = `🪙 ${bal} Tokens · +1 in ${formatCountdownSec(tokenSecondsRemaining)}`;
+            } else {
+                pill.textContent = `🪙 ${bal} Tokens`;
+            }
+        }
+
+        setInterval(() => {
+            if (currentPhase === 'game' && tokenSecondsRemaining !== null) {
+                tokenSecondsRemaining = Math.max(0, tokenSecondsRemaining - 1);
+                if (tokenSecondsRemaining === 0) {
+                    fetchPowerupsStatus();
+                }
+                updateTokenPillText();
+            }
+        }, 1000);
+
+        function startCatcherStopSelection(minDistKm) {
+            catcherStopMinDistanceKm = minDistKm || 3;
+            isSelectingCatcherStop = true;
+            const sheet = document.getElementById('bottomSheet');
+            if (sheet && sheet.classList.contains('open')) toggleSheet();
+            renderOwnPowerupOverlays((latestPowerupStatus && latestPowerupStatus.active_own_powerups) || []);
+            loadStopsMap();
+            alert(`Tippe auf eine Haltestelle außerhalb des roten ${catcherStopMinDistanceKm}-km-Kreises auf der Karte, um deine Mission zu starten!`);
+        }
+
+        function buyCatcherStopFromMap(encodedStopName) {
+            const stopName = decodeURIComponent(encodedStopName);
+            map.closePopup();
+            isSelectingCatcherStop = false;
+            buyPowerup('catcher_stop', null, stopName);
+        }
+
+        function reportAdminCatch() {
+            if (!confirm('Habt ihr den Admin gerade wirklich gefangen?')) return;
+            fetch(apiUrl('/api/powerups/report_admin_catch'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ slug: teamSlug })
+            })
+            .then(r => r.json())
+            .then(d => {
+                if (d && d.success) {
+                    alert(d.message || 'Admin-Fang gemeldet!');
+                    fetchPowerupsStatus();
+                } else {
+                    alert((d && d.error) || 'Fehler beim Melden.');
+                }
+            })
+            .catch(() => alert('Netzwerkfehler!'));
+        }
+
+        function buyPowerup(pType, explicitTargetId, explicitStopName) {
+            const targetSel = document.getElementById(`pu-target-${pType}`);
+            const stopSel = document.getElementById(`pu-stop-${pType}`);
+            const costInput = document.getElementById(`pu-cost-${pType}`);
+
+            const targetTeamId = explicitTargetId !== undefined ? explicitTargetId : (targetSel ? targetSel.value : null);
+            const targetStop = explicitStopName !== undefined ? explicitStopName : (stopSel ? stopSel.value : null);
+            const customCost = costInput ? parseInt(costInput.value) : null;
+
+            fetch(apiUrl('/api/powerups/buy'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    slug: teamSlug,
+                    powerup_type: pType,
+                    target_team_id: targetTeamId || null,
+                    target_stop: targetStop || null,
+                    cost: customCost
+                })
+            })
+            .then(r => r.json())
+            .then(d => {
+                if (d && d.success) {
+                    alert(d.message || 'Powerup aktiviert!');
+                    isSelectingCatcherStop = false;
+                    fetchPowerupsStatus();
+                    fetchTeamLiveLocations();
+                    loadStopsMap();
+                    fetchTicker();
+                } else {
+                    alert((d && d.error) || 'Kauf fehlgeschlagen.');
+                }
+            })
+            .catch(() => alert('Netzwerkfehler beim Kauf!'));
+        }
+
+        function renderPowerupShop(data) {
+            latestPowerupStatus = data;
+            if (data.tokens) {
+                tokenSecondsRemaining = data.tokens.next_token_in_sec;
+                updateTokenPillText();
+            }
+
+            renderOwnPowerupOverlays(data.active_own_powerups || []);
+            if (currentRole !== 'fänger') {
+                renderActivePowerupAlarms(data.active_alarms || []);
+                return;
+            }
+
+            const activePanel = document.getElementById('active-powerups-panel');
+            const catalogEl = document.getElementById('powerup-shop-catalog');
+            if (!activePanel || !catalogEl) return;
+
+            // Aktive eigene Powerups & Plattfuß-Feedback
+            let actHtml = '';
+            (data.active_own_powerups || []).forEach(p => {
+                const info = (data.catalog && data.catalog[p.powerup_type]) || {};
+                const remStr = p.remaining_sec !== null ? ` (noch ${formatCountdownSec(p.remaining_sec)})` : '';
+                let extraAction = '';
+                if (p.powerup_type === 'catcher_stop') {
+                    extraAction = `
+                        <div style="margin-top:6px;">
+                            Ziel: <b>${escapeHtml(p.target_stop)}</b>
+                            <button type="button" class="btn btn-vcd-green" style="padding:6px 10px; font-size:12px; margin-top:4px;" onclick="sendStopRequest('${escapeHtml(p.target_stop).replace(/'/g, "\\'")}')">📍 Mission einreichen</button>
+                        </div>
+                    `;
+                } else if (p.powerup_type === 'catch_admin') {
+                    extraAction = p.pending_admin_catch
+                        ? `<div style="margin-top:6px; font-size:0.85em; color:#b45309; font-weight:bold;">⏳ Admin-Fang-Anfrage läuft...</div>`
+                        : `<button type="button" class="btn btn-vcd-orange" style="padding:6px 10px; font-size:12px; margin-top:6px;" onclick="reportAdminCatch()">👑 Admin gefangen melden</button>`;
+                } else if (p.powerup_type === 'nextbike_flat_tire' && p.payload && p.payload.runner_response === 'bike_yes') {
+                    const stName = (p.payload.station && p.payload.station.name) || '';
+                    extraAction = `<div style="margin-top:4px; color:#15803d; font-weight:bold; font-size:0.88em;">🎯 Treffer! Ziel muss zu Station ${escapeHtml(stName)}</div>`;
+                }
+                actHtml += `
+                    <div style="background:#ecfeff; border:1px solid #06b6d4; border-radius:6px; padding:8px 10px; margin-bottom:8px; font-size:0.88em;">
+                        <b>⚡ Aktiv: ${escapeHtml(info.name || p.powerup_type)}</b>${remStr}
+                        ${p.target_team_name ? ` → ${escapeHtml(p.target_team_name)}` : ''}
+                        ${extraAction}
+                    </div>
+                `;
+            });
+            (data.recent_feedback || []).forEach(fb => {
+                if (fb.runner_response === 'bike_yes') {
+                    actHtml += `<div style="background:#dcfce7; border:1px solid #16a34a; border-radius:6px; padding:8px 10px; margin-bottom:8px; font-size:0.88em;">🎯 <b>Treffer!</b> ${escapeHtml(fb.target_team_name)} muss zu Station <b>${escapeHtml((fb.station && fb.station.name) || '')}</b></div>`;
+                } else if (fb.runner_response === 'bike_no') {
+                    actHtml += `<div style="background:#f1f5f9; border:1px solid #94a3b8; border-radius:6px; padding:8px 10px; margin-bottom:8px; font-size:0.85em;">🚶 ${escapeHtml(fb.target_team_name)} fährt kein Nextbike (Plattfuß ohne Effekt).</div>`;
+                }
+            });
+            activePanel.innerHTML = actHtml;
+
+            if (!data.shop_enabled) {
+                catalogEl.innerHTML = '<p style="color:#666; font-size:0.9em;">Der Powerup-Shop ist deaktiviert.</p>';
+                return;
+            }
+
+            // Re-Render pausieren, solange ein select/input im Shop den Fokus hat (z. B. offener Handy-Picker)
+            const activeEl = document.activeElement;
+            if (activeEl && catalogEl.contains(activeEl) && (activeEl.tagName === 'SELECT' || activeEl.tagName === 'INPUT')) {
+                return;
+            }
+
+            // Aktuelle Auswahl- und Eingabewerte vor dem Re-Render sichern
+            const savedInputs = {};
+            catalogEl.querySelectorAll('select[id], input[id]').forEach(el => {
+                savedInputs[el.id] = el.value;
+            });
+
+            const runners = data.runner_teams || [];
+            const radarStops = data.radar_stops || [];
+            const bal = (data.tokens && data.tokens.balance) || 0;
+            const order = ['reveal_stops', 'catcher_stop', 'force_exit', 'nextbike_flat_tire', 'telemetry_scan', 'catcher_alliance', 'bonus_sabotage', 'stop_veto', 'stop_construction', 'bounty', 'catch_admin'];
+
+            let catHtml = '';
+            order.forEach(pKey => {
+                const item = data.catalog[pKey];
+                if (!item || !item.visible) return;
+
+                const isLimitReached = item.limit > 0 && item.used_count >= item.limit;
+                const isCd = item.cooldown_remaining_sec > 0;
+                const isLocked = currentPhase !== 'game' || item.endgame_locked || !item.prereq_ok || isLimitReached || isCd;
+                const cannotAfford = bal < (item.min_cost || item.cost || 0);
+
+                let statusBadge = '';
+                if (currentPhase !== 'game') statusBadge = 'Nur im aktiven Spiel';
+                else if (item.endgame_locked) statusBadge = `Endspiel-Sperre (${item.endgame_lock_min}m)`;
+                else if (!item.prereq_ok) statusBadge = item.prereq_reason;
+                else if (isLimitReached) statusBadge = `Limit erreicht (${item.used_count}/${item.limit})`;
+                else if (isCd) statusBadge = `Cooldown: ${formatCountdownSec(item.cooldown_remaining_sec)}`;
+
+                let controlsHtml = '';
+                if (['force_exit', 'nextbike_flat_tire', 'telemetry_scan', 'stop_veto', 'bounty'].includes(pKey)) {
+                    let opts = '<option value="">-- Läufer-Team wählen --</option>';
+                    runners.forEach(r => {
+                        const tCd = item.target_cooldowns && item.target_cooldowns[r.id];
+                        opts += `<option value="${escapeHtml(r.id)}" ${tCd ? 'disabled' : ''}>${escapeHtml(r.name)}${tCd ? ` (Cooldown ${formatCountdownSec(tCd)})` : ''}</option>`;
+                    });
+                    controlsHtml = `<select id="pu-target-${pKey}" style="margin-top:6px; padding:8px; font-size:14px;">${opts}</select>`;
+                } else if (pKey === 'stop_construction') {
+                    if (radarStops.length === 0) {
+                        controlsHtml = `<div style="margin-top:6px; font-size:0.82em; color:#b45309;">ℹ️ Zuerst „Haltestellen-Radar“ aktivieren, um aktive Haltestellen auszuwählen.</div>`;
+                    } else {
+                        let sOpts = '<option value="">-- Radar-Haltestelle wählen --</option>';
+                        radarStops.forEach(rs => {
+                            sOpts += `<option value="${escapeHtml(rs.name)}">${escapeHtml(rs.name)}</option>`;
+                        });
+                        controlsHtml = `<select id="pu-stop-${pKey}" style="margin-top:6px; padding:8px; font-size:14px;">${sOpts}</select>`;
+                    }
+                } else if (pKey === 'catch_admin') {
+                    const minC = item.min_cost || 5;
+                    const maxC = Math.min(item.max_cost || 60, Math.max(minC, bal));
+                    const defC = Math.min(Math.max(minC, item.cost || 20), maxC);
+                    controlsHtml = `
+                        <div style="margin-top:6px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <label style="font-size:0.84em; font-weight:bold;">Einsatz (Tokens = Min.):</label>
+                            <input type="number" id="pu-cost-catch_admin" min="${minC}" max="${item.max_cost || 60}" value="${defC}" style="width:80px; padding:6px; border:1px solid #ccc;">
+                        </div>
+                        <div style="margin-top:5px; font-size:0.8em; color:#555; background:#fffbeb; padding:6px; border-radius:4px;">
+                            ℹ️ Hinweis: Der Admin darf nicht explizit ausweichen, darf sich aber wie zuvor geplant weiterbewegen.
+                        </div>
+                    `;
+                }
+
+                let actionBtnHtml = '';
+                if (pKey === 'catcher_stop') {
+                    actionBtnHtml = `<button type="button" class="btn btn-vcd-orange" style="padding:9px; font-size:13px; margin-top:8px;" ${(isLocked || cannotAfford) ? 'disabled' : ''} onclick="startCatcherStopSelection(${item.min_distance_km || 3})">🗺️ Auf Karte wählen (${item.cost} Tokens)</button>`;
+                } else {
+                    const costLabel = pKey === 'catch_admin' ? `Ab ${item.min_cost || 5} Tokens` : `${item.cost} Tokens`;
+                    const extraDisabled = (pKey === 'stop_construction' && radarStops.length === 0);
+                    actionBtnHtml = `<button type="button" class="btn btn-vcd-orange" style="padding:9px; font-size:13px; margin-top:8px;" ${(isLocked || cannotAfford || extraDisabled) ? 'disabled' : ''} onclick="buyPowerup('${pKey}')">⚡ Kaufen (${costLabel})</button>`;
+                }
+
+                catHtml += `
+                    <div class="powerup-shop-card ${isLocked ? 'locked' : ''}">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                            <b style="color:#049EAB;">${escapeHtml(item.name)}</b>
+                            <span style="font-size:0.8em; color:#64748b; font-weight:bold;">Limit: ${item.used_count}/${item.limit || '∞'}</span>
+                        </div>
+                        <div style="font-size:0.84em; color:#475569; margin-top:4px; line-height:1.35;">${escapeHtml(item.description)}</div>
+                        ${statusBadge ? `<div style="font-size:0.8em; color:#dc2626; font-weight:bold; margin-top:4px;">⛔ ${escapeHtml(statusBadge)}</div>` : ''}
+                        ${controlsHtml}
+                        ${actionBtnHtml}
+                    </div>
+                `;
+            });
+
+            catalogEl.innerHTML = catHtml || '<p style="color:#666; font-size:0.9em;">Keine Powerups verfügbar.</p>';
+
+            // Gesicherte Auswahl- und Eingabewerte wiederherstellen
+            for (const [elId, elVal] of Object.entries(savedInputs)) {
+                const el = document.getElementById(elId);
+                if (el && elVal !== undefined && elVal !== '') {
+                    if (el.tagName === 'SELECT') {
+                        const opt = Array.from(el.options).find(o => o.value === elVal && !o.disabled);
+                        if (opt) el.value = elVal;
+                    } else {
+                        el.value = elVal;
+                    }
+                }
+            }
+        }
+
+        function fetchPowerupsStatus() {
+            if (!powerupShopEnabled) return;
+            fetch(apiUrl('/api/powerups/status?slug=' + encodeURIComponent(teamSlug)))
+                .then(r => r.json())
+                .then(data => {
+                    if (data && data.success) {
+                        renderPowerupShop(data);
+                    }
+                })
+                .catch(e => console.error('Powerup Status Fehler:', e));
+        }
+
+        if (powerupShopEnabled) {
+            fetchPowerupsStatus();
+            setInterval(fetchPowerupsStatus, 10000);
+        }
+
+        // --- BROWSER-BENACHRICHTIGUNGEN (WEB PUSH) ---
+        let currentPushSubscription = null;
+
+        function toggleIosPushHelp() {
+            const box = document.getElementById('ios-push-help-box');
+            if (box) box.style.display = (box.style.display === 'none' || box.style.display === '') ? 'block' : 'none';
+        }
+
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+            const rawData = window.atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+            for (let i = 0; i < rawData.length; ++i) {
+                outputArray[i] = rawData.charCodeAt(i);
+            }
+            return outputArray;
+        }
+
+        function collectPushPreferences() {
+            const prefs = {};
+            document.querySelectorAll('.push-pref-cb').forEach(cb => {
+                prefs[cb.dataset.pref] = cb.checked;
+            });
+            return prefs;
+        }
+
+        function updatePushStatusUI(status, detail) {
+            const badge = document.getElementById('push-status-badge');
+            const btnEnable = document.getElementById('btn-enable-push');
+            if (!badge) return;
+            if (status === 'active') {
+                badge.textContent = 'Aktiv';
+                badge.style.background = '#dcfce7';
+                badge.style.color = '#15803d';
+                if (btnEnable) btnEnable.textContent = '✅ Benachrichtigungen aktiv (Aktualisieren)';
+            } else if (status === 'blocked') {
+                badge.textContent = 'Blockiert';
+                badge.style.background = '#fee2e2';
+                badge.style.color = '#b91c1c';
+            } else if (status === 'unsupported') {
+                badge.textContent = detail || 'Nicht unterstützt';
+                badge.style.background = '#fef3c7';
+                badge.style.color = '#92400e';
+            } else {
+                badge.textContent = 'Deaktiviert';
+                badge.style.background = '#e2e8f0';
+                badge.style.color = '#475569';
+            }
+        }
+
+        async function initWebPushUI() {
+            if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+                updatePushStatusUI('unsupported', 'PWA/HTTPS nötig');
+                return;
+            }
+            if (Notification.permission === 'denied') {
+                updatePushStatusUI('blocked');
+                return;
+            }
+            try {
+                const reg = await navigator.serviceWorker.register(apiUrl('/sw.js'), { scope: apiUrl('/') });
+                const sub = await reg.pushManager.getSubscription();
+                if (sub) {
+                    currentPushSubscription = sub;
+                    updatePushStatusUI('active');
+                } else {
+                    updatePushStatusUI('inactive');
+                }
+            } catch (e) {
+                console.log('Service Worker Status:', e);
+            }
+        }
+
+        async function enableWebPush() {
+            if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+                alert('Dein Browser unterstützt hier keine Web-Push-Benachrichtigungen (auf iPhone zuerst über Teilen -> Zum Home-Bildschirm hinzufügen).');
+                return;
+            }
+            try {
+                const perm = await Notification.requestPermission();
+                if (perm !== 'granted') {
+                    updatePushStatusUI(perm === 'denied' ? 'blocked' : 'inactive');
+                    alert('Benachrichtigungen wurden nicht erlaubt.');
+                    return;
+                }
+                const reg = await navigator.serviceWorker.register(apiUrl('/sw.js'), { scope: apiUrl('/') });
+                await navigator.serviceWorker.ready;
+                const keyRes = await fetch(apiUrl('/api/push/public_key'));
+                const keyData = await keyRes.json();
+                if (!keyData || !keyData.public_key) {
+                    alert('VAPID Public Key konnte nicht geladen werden.');
+                    return;
+                }
+                const sub = await reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(keyData.public_key)
+                });
+                currentPushSubscription = sub;
+                const subRes = await fetch(apiUrl('/api/push/subscribe'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        slug: teamSlug,
+                        subscription: sub.toJSON(),
+                        preferences: collectPushPreferences()
+                    })
+                });
+                const subData = await subRes.json();
+                if (subData && subData.success) {
+                    updatePushStatusUI('active');
+                    alert('Browser-Benachrichtigungen erfolgreich aktiviert!');
+                } else {
+                    alert((subData && subData.error) || 'Fehler beim Speichern des Push-Abos.');
+                }
+            } catch (err) {
+                console.error('Push-Aktivierung fehlgeschlagen:', err);
+                alert('Aktivierung fehlgeschlagen: ' + (err.message || err));
+            }
+        }
+
+        async function sendTestPush() {
+            try {
+                const res = await fetch(apiUrl('/api/push/test'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        slug: teamSlug,
+                        endpoint: currentPushSubscription ? currentPushSubscription.endpoint : null
+                    })
+                });
+                const d = await res.json();
+                if (d && d.success) {
+                    alert(`Testbenachrichtigung gesendet (${d.sent} Gerät(e))!`);
+                } else {
+                    alert((d && d.error) || 'Bitte aktiviere zuerst Browser-Benachrichtigungen.');
+                }
+            } catch (e) {
+                alert('Netzwerkfehler beim Senden der Testbenachrichtigung.');
+            }
+        }
+
+        function savePushPreferences() {
+            fetch(apiUrl('/api/push/preferences'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    slug: teamSlug,
+                    preferences: collectPushPreferences()
+                })
+            }).catch(e => console.error('Push-Einstellungen speichern fehlgeschlagen:', e));
+        }
+
+        document.querySelectorAll('.push-pref-cb').forEach(cb => {
+            cb.addEventListener('change', savePushPreferences);
+        });
+        window.addEventListener('DOMContentLoaded', initWebPushUI);
     </script>
 </body>
 </html>

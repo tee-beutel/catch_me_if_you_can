@@ -154,6 +154,7 @@
         .toast-card.toast-stop { border-left-color: #AEC905; }
         .toast-card.toast-catch { border-left-color: #EB6502; }
         .toast-card.toast-system { border-left-color: #049EAB; }
+        .toast-card.toast-powerup { border-left-color: #7c3aed; }
         .toast-header {
             display: flex;
             justify-content: space-between;
@@ -798,6 +799,35 @@
                 chip.onclick = () => focusOnTeam(tId);
                 legendContainer.appendChild(chip);
             }
+
+            if (replayData && (replayData.admin_tracking || (locations && locations['__admin__'] && locations['__admin__'].length > 0))) {
+                const admIcon = L.divIcon({
+                    className: 'custom-team-marker',
+                    html: `
+                        <div style="display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%);">
+                            <div class="team-marker-label" style="border-color:#f59e0b; background:#fffbeb;">👑 Admin</div>
+                            <div class="team-marker-pin" style="background-color: #f59e0b; width: 26px; height: 26px; border: 3px solid #78350f; margin-top: 2px; display:flex; align-items:center; justify-content:center; font-size:13px;">👑</div>
+                        </div>
+                    `,
+                    iconSize: [0, 0],
+                    iconAnchor: [0, 0]
+                });
+                const admMarker = L.marker([52.248874, 10.526770], { icon: admIcon, zIndexOffset: 2300 });
+                admMarker.bindPopup(`<div style="text-align:center;"><b>👑 Admin (Spielleitung)</b></div>`);
+                teamMarkers['__admin__'] = admMarker;
+                teamTrails['__admin__'] = L.polyline([], {
+                    color: '#f59e0b',
+                    weight: 3,
+                    opacity: 0.75,
+                    dashArray: '4, 4'
+                }).addTo(map);
+
+                const admChip = document.createElement('div');
+                admChip.className = 'team-chip';
+                admChip.innerHTML = `<div class="chip-color-dot" style="background:#f59e0b;"></div><span>👑 Admin</span>`;
+                admChip.onclick = () => focusOnTeam('__admin__');
+                legendContainer.appendChild(admChip);
+            }
         }
 
         function focusOnTeam(tId) {
@@ -907,12 +937,18 @@
                         }
                     } else if (ev.type === 'stop') {
                         if (ev.team && currentTeamStates[ev.team]) {
-                            let factor = 1.0;
-                            if (Array.isArray(allStopsData)) {
-                                const found = allStopsData.find(s => s.name === ev.stop);
-                                if (found && found.factor !== undefined) factor = Number(found.factor);
+                            if (ev.points_override !== undefined && ev.points_override !== null) {
+                                currentTeamStates[ev.team].score += Number(ev.points_override);
+                            } else if (ev.desc && ev.desc.includes('Fänger-Mission')) {
+                                currentTeamStates[ev.team].score += ptsStop;
+                            } else {
+                                let factor = 1.0;
+                                if (Array.isArray(allStopsData)) {
+                                    const found = allStopsData.find(s => s.name === ev.stop);
+                                    if (found && found.factor !== undefined) factor = Number(found.factor);
+                                }
+                                currentTeamStates[ev.team].score += factor * ptsStop;
                             }
-                            currentTeamStates[ev.team].score += factor * ptsStop;
                         }
                     } else if (ev.type === 'catch') {
                         if (ev.hunter && currentTeamStates[ev.hunter]) currentTeamStates[ev.hunter].score += ptsCaughtTeam;
@@ -976,6 +1012,7 @@
                     const pos = getTeamPositionAt(pts, time);
                     const marker = teamMarkers[tId];
                     const trail = teamTrails[tId];
+                    if (!marker) continue;
 
                     if (pos) {
                         marker.setLatLng([pos.lat, pos.lon]);
@@ -1026,7 +1063,7 @@
                 if (ev.ts <= time) {
                     if (!triggeredEvents.has(eventKey)) {
                         triggeredEvents.add(eventKey);
-                        if (!isJump && (ev.type === 'stop' || ev.type === 'catch' || ev.type === 'system')) {
+                        if (!isJump && (ev.type === 'stop' || ev.type === 'catch' || ev.type === 'system' || ev.type === 'powerup')) {
                             fireEventVisuals(ev);
                         }
                     }
@@ -1060,6 +1097,9 @@
                 } else if (ev.type === 'system') {
                     iconSymbol = '🔄';
                     title = 'Spiel-Ereignis';
+                } else if (ev.type === 'powerup') {
+                    iconSymbol = '⚡';
+                    title = 'Powerup aktiviert';
                 }
 
                 const popupHtml = `
@@ -1103,6 +1143,7 @@
             let typeLabel = 'SYSTEM';
             if (ev.type === 'stop') typeLabel = '📍 HALTESTELLE ERREICHT';
             else if (ev.type === 'catch') typeLabel = '⚔️ FANG GEMELDET';
+            else if (ev.type === 'powerup') typeLabel = '⚡ POWERUP';
 
             card.innerHTML = `
                 <div class="toast-header">

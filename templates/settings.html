@@ -214,6 +214,50 @@
             </div>
         </div>
 
+        <h3>🚲 Nextbike-Integration</h3>
+        <div class="form-group" style="background: #eef8f8; padding: 18px; border-left: 4px solid #0052A5; margin-bottom: 20px;">
+            <p class="help-text" style="margin-top: 0;">
+                Wähle die Nextbike-Städte/Systeme für euer Spielfeld aus. Die nächstgelegenen Standorte werden automatisch anhand des Schwerpunkts des gewählten Haltestellen-Datensatzes ermittelt.
+            </p>
+            <div id="nextbike-selected-chips" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;"></div>
+            <div id="nextbike-distance-warning" style="display: none; background: #fff3cd; border: 1px solid #f59e0b; color: #856404; padding: 10px 12px; border-radius: 4px; margin-bottom: 12px; font-size: 0.9em; font-weight: bold;"></div>
+
+            <div style="background: white; padding: 12px; border: 1px solid #d0e8ea; border-radius: 4px; margin-bottom: 12px;">
+                <b style="color: #0052A5; font-size: 0.95em;">Nächstgelegene Nextbike-Standorte (Top 8):</b>
+                <div id="nextbike-nearest-list" style="margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px;">
+                    <span style="color: #666; font-size: 0.9em;">Lade Nextbike-Standorte...</span>
+                </div>
+            </div>
+
+            <div style="background: white; padding: 12px; border: 1px solid #d0e8ea; border-radius: 4px;">
+                <label for="nextbike-search-input" style="font-weight: 700; color: #0052A5; font-size: 0.95em;">Weltweit nach weiteren Städten suchen:</label>
+                <input type="text" id="nextbike-search-input" placeholder="Stadt oder Systemname eingeben (z. B. Berlin, Hannover, Leipzig)..." style="margin-bottom: 8px;">
+                <div id="nextbike-search-results" style="max-height: 200px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px;"></div>
+            </div>
+        </div>
+
+        <h3>👑 Admin-GPS-Tracking („Catch the Admin“)</h3>
+        <div class="form-group" style="background: #fdf0e6; padding: 18px; border-left: 4px solid #EB6502; margin-bottom: 20px;">
+            <label class="checkbox-label">
+                <input type="checkbox" id="share_admin_location" {% if config.get('share_admin_location', False) %}checked{% endif %} onchange="toggleAdminTraccarBox()">
+                <b>Admin-Standort während des Spiels teilen (aktiviert „Catch the Admin“)</b>
+            </label>
+            <div class="help-text" style="margin-left: 25px;">
+                Wenn aktiviert, kannst du deinen eigenen Standort per Traccar senden. Fänger können im Powerup-Shop den Admin-Standort zeitlich begrenzt aufdecken und durch Fangen Extrapunkte gewinnen.
+            </div>
+            <div id="admin-traccar-box" style="margin-top: 12px; margin-left: 25px; background: white; border: 1px solid #f5cba7; border-radius: 4px; padding: 12px; display: {% if config.get('share_admin_location', False) %}block{% else %}none{% endif %};">
+                <div style="font-size: 0.9em; margin-bottom: 8px;">
+                    <b>Admin Traccar-Geräte-ID (Slug):</b> <code id="admin-traccar-slug-display">{{ admin_traccar_slug }}</code>
+                </div>
+                <a href="org.traccar.client://config?url=https://{{ host_ip }}/catchme/position&id={{ admin_traccar_slug }}&accuracy=high&distance=5&heartbeat=10&stopDetection=true" class="btn" style="background-color: #AEC905; color: #333; display: inline-block; text-decoration: none; padding: 10px 16px; border-radius: 4px; font-size: 13px;">
+                    ⚙ Admin-Tracker in Traccar automatisch einrichten
+                </a>
+                <div class="help-text" style="margin-top: 8px;">
+                    Server: <b>https://{{ host_ip }}/catchme/position</b> | ID: <b>{{ admin_traccar_slug }}</b>
+                </div>
+            </div>
+        </div>
+
         <h3>Team-Verwaltung</h3>
         <p class="help-text" style="margin-bottom: 15px;">Hier kannst du Teams hinzufügen, Namen ändern, Rollen und PINs vergeben sowie Teams deaktivieren. (Deaktivierte Teams werden vom öffentlichen Leaderboard entfernt, können vom Admin aber weiterhin mit Punkten versorgt werden).</p>
         
@@ -305,6 +349,102 @@
                         <button type="button" class="btn btn-neutral" style="background-color: #049EAB; padding: 10px 16px;" onclick="addTelegramChatRow()">+ Hinzufügen</button>
                     </div>
                     <div class="help-text">Du kannst mehrere Empfänger hinzufügen. Erst mit Klick auf „Einstellungen Speichern“ werden die Änderungen übernommen.</div>
+                </div>
+            </div>
+        </div>
+
+        <h3>⚡ Powerup-Shop Konfiguration (Fänger)</h3>
+        <div class="form-group" style="background: #f8f9fa; padding: 18px; border-left: 4px solid #EB6502; margin-bottom: 20px;">
+            <label class="checkbox-label" style="margin-bottom: 15px;">
+                <input type="checkbox" id="powerup_shop_enabled" {% if powerup_shop.get('enabled', True) %}checked{% endif %}>
+                <b>Powerup-Shop für Fänger aktivieren</b>
+            </label>
+
+            <div class="row" style="flex-wrap: wrap;">
+                <div class="form-group" style="min-width: 160px;">
+                    <label for="pu_token_interval_sec">Token-Intervall (Sek.):</label>
+                    <input type="number" id="pu_token_interval_sec" value="{{ powerup_shop.get('token_interval_sec', 60) }}" min="5">
+                </div>
+                <div class="form-group" style="min-width: 160px;">
+                    <label for="pu_start_offset_min">Start-Offset (Min.):</label>
+                    <input type="number" id="pu_start_offset_min" value="{{ powerup_shop.get('start_offset_min', 0) }}" min="0">
+                </div>
+                <div class="form-group" style="min-width: 160px;">
+                    <label for="pu_starting_tokens">Startguthaben (Tokens):</label>
+                    <input type="number" id="pu_starting_tokens" value="{{ powerup_shop.get('starting_tokens', 0) }}" min="0">
+                </div>
+                <div class="form-group" style="min-width: 160px;">
+                    <label for="pu_endgame_lock_min">Endspiel-Sperre (Min.):</label>
+                    <input type="number" id="pu_endgame_lock_min" value="{{ powerup_shop.get('endgame_lock_min', 5) }}" min="0">
+                </div>
+                <div class="form-group" style="min-width: 160px;">
+                    <label for="pu_limit_scope">Limit-Geltung:</label>
+                    <select id="pu_limit_scope">
+                        <option value="per_phase" {% if powerup_shop.get('limit_scope', 'per_phase') == 'per_phase' %}selected{% endif %}>Pro Fänger-Phase</option>
+                        <option value="per_game" {% if powerup_shop.get('limit_scope', 'per_phase') == 'per_game' %}selected{% endif %}>Pro gesamtem Spiel</option>
+                    </select>
+                </div>
+                <div class="form-group" style="min-width: 160px;">
+                    <label for="pu_halftime_behavior">Halbzeit-Verhalten:</label>
+                    <select id="pu_halftime_behavior">
+                        <option value="freeze" {% if powerup_shop.get('halftime_behavior', 'freeze') == 'freeze' %}selected{% endif %}>Tokens einfrieren (behalten)</option>
+                        <option value="reset" {% if powerup_shop.get('halftime_behavior', 'freeze') == 'reset' %}selected{% endif %}>Tokens zurücksetzen</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="margin-top: 10px;">
+                <b style="color: #333; display: block; margin-bottom: 10px;">Powerup-Katalog (11 Powerups):</b>
+                <div id="powerup-catalog-list" style="display: flex; flex-direction: column; gap: 10px;">
+                    {% for p_key, p_cfg in powerup_shop.catalog.items() %}
+                    <div class="powerup-cfg-card" data-key="{{ p_key }}" style="background: white; border: 1px solid #ddd; border-radius: 6px; padding: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
+                            <label class="checkbox-label" style="margin: 0;">
+                                <input type="checkbox" class="pu-enabled" {% if p_cfg.get('enabled', True) %}checked{% endif %}>
+                                <b style="color: #049EAB;">{{ p_cfg.name }}</b> <code style="font-size: 0.8em; color: #777; margin-left: 6px;">({{ p_key }})</code>
+                            </label>
+                        </div>
+                        <div style="font-size: 0.82em; color: #666; margin-bottom: 10px;">{{ p_cfg.description }}</div>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px;">
+                            <div>
+                                <label style="font-size: 0.78em;">{% if p_key == 'catch_admin' %}Vorschlag (Tokens){% else %}Kosten (Tokens){% endif %}:</label>
+                                <input type="number" class="pu-cost" value="{{ p_cfg.cost }}" min="0">
+                            </div>
+                            {% if p_key == 'catch_admin' %}
+                            <div>
+                                <label style="font-size: 0.78em;">Min. Tokens:</label>
+                                <input type="number" class="pu-min-cost" value="{{ p_cfg.get('min_cost', 5) }}" min="1">
+                            </div>
+                            <div>
+                                <label style="font-size: 0.78em;">Max. Tokens:</label>
+                                <input type="number" class="pu-max-cost" value="{{ p_cfg.get('max_cost', 60) }}" min="1">
+                            </div>
+                            {% endif %}
+                            <div>
+                                <label style="font-size: 0.78em;">Dauer (Min.):</label>
+                                <input type="number" class="pu-duration" value="{{ p_cfg.duration_min }}" min="0">
+                            </div>
+                            <div>
+                                <label style="font-size: 0.78em;">Cooldown (Min.):</label>
+                                <input type="number" class="pu-cooldown" value="{{ p_cfg.cooldown_min }}" min="0">
+                            </div>
+                            <div>
+                                <label style="font-size: 0.78em;">Limit (0=unbegrenzt):</label>
+                                <input type="number" class="pu-limit" value="{{ p_cfg.limit }}" min="0">
+                            </div>
+                            <div>
+                                <label style="font-size: 0.78em;">Endspiel-Sperre (Min.):</label>
+                                <input type="number" class="pu-endgame-lock" value="{{ p_cfg.endgame_lock_min }}" min="0">
+                            </div>
+                            {% if p_key in ('bounty', 'catch_admin') %}
+                            <div>
+                                <label style="font-size: 0.78em;">Extrapunkte:</label>
+                                <input type="number" class="pu-extra-points" value="{{ p_cfg.get('extra_points', 3) }}" min="0">
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
                 </div>
             </div>
         </div>
@@ -455,6 +595,39 @@
             const newTelegramBotToken = document.getElementById('new_telegram_bot_token').value.trim();
             const clearTelegramToken = document.getElementById('clear_telegram_token').value === 'true';
 
+            const shareAdminLocation = document.getElementById('share_admin_location').checked;
+
+            const powerupCatalogPayload = {};
+            document.querySelectorAll('.powerup-cfg-card').forEach(card => {
+                const key = card.dataset.key;
+                const entry = {
+                    enabled: card.querySelector('.pu-enabled').checked,
+                    cost: parseInt(card.querySelector('.pu-cost').value) || 0,
+                    duration_min: parseInt(card.querySelector('.pu-duration').value) || 0,
+                    cooldown_min: parseInt(card.querySelector('.pu-cooldown').value) || 0,
+                    limit: parseInt(card.querySelector('.pu-limit').value) || 0,
+                    endgame_lock_min: parseInt(card.querySelector('.pu-endgame-lock').value) || 0
+                };
+                const minC = card.querySelector('.pu-min-cost');
+                const maxC = card.querySelector('.pu-max-cost');
+                const extraP = card.querySelector('.pu-extra-points');
+                if (minC) entry.min_cost = parseInt(minC.value) || 5;
+                if (maxC) entry.max_cost = parseInt(maxC.value) || 60;
+                if (extraP) entry.extra_points = parseInt(extraP.value) || 0;
+                powerupCatalogPayload[key] = entry;
+            });
+
+            const powerupShopPayload = {
+                enabled: document.getElementById('powerup_shop_enabled').checked,
+                token_interval_sec: parseInt(document.getElementById('pu_token_interval_sec').value) || 60,
+                start_offset_min: parseInt(document.getElementById('pu_start_offset_min').value) || 0,
+                starting_tokens: parseInt(document.getElementById('pu_starting_tokens').value) || 0,
+                endgame_lock_min: parseInt(document.getElementById('pu_endgame_lock_min').value) || 5,
+                limit_scope: document.getElementById('pu_limit_scope').value,
+                halftime_behavior: document.getElementById('pu_halftime_behavior').value,
+                catalog: powerupCatalogPayload
+            };
+
             // Falls noch etwas in den "Neuen Empfänger hinzufügen"-Feldern steht, automatisch übernehmen
             const pendingChatId = document.getElementById('add_tg_chat_id').value.trim();
             if (pendingChatId) {
@@ -508,6 +681,9 @@
                 auto_approve_stops: autoApproveStops,
                 stop_radius_meters: stopRadiusMeters,
                 enable_geofences: enableGeofences,
+                nextbike_cities: selectedNextbikeCities,
+                share_admin_location: shareAdminLocation,
+                powerup_shop: powerupShopPayload,
                 telegram_enabled: telegramEnabled,
                 new_telegram_bot_token: newTelegramBotToken,
                 clear_telegram_token: clearTelegramToken,
@@ -515,7 +691,7 @@
                 new_telegram_chats: newTelegramChats
             };
 
-            fetch('/adminconsole-{{ admin_url }}/settings', {
+            fetch(apiUrl('/adminconsole-{{ admin_url }}/settings'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
@@ -528,7 +704,7 @@
                     } else {
                         alert('Einstellungen erfolgreich gespeichert.');
                     }
-                    window.location.href = '/adminconsole-' + data.new_admin_url;
+                    window.location.href = apiUrl('/adminconsole-' + data.new_admin_url);
                 } else {
                     alert(data.error || 'Fehler beim Speichern.');
                 }
@@ -645,6 +821,158 @@
         }
         document.getElementById('active_stops_dataset').addEventListener('change', checkGeofenceAvailability);
         window.addEventListener('DOMContentLoaded', checkGeofenceAvailability);
+
+        // --- SUBPATH HELPER ---
+        const APP_PREFIX = (typeof window.__APP_PREFIX__ === 'string' ? window.__APP_PREFIX__ : '') || {{ request.script_root | tojson }};
+        function apiUrl(path) {
+            const p = String(APP_PREFIX || '').replace(/\/+$/, '');
+            return p + (path.startsWith('/') ? path : '/' + path);
+        }
+
+        function toggleAdminTraccarBox() {
+            const cb = document.getElementById('share_admin_location');
+            const box = document.getElementById('admin-traccar-box');
+            if (box) box.style.display = cb && cb.checked ? 'block' : 'none';
+        }
+
+        // --- NEXTBIKE STÄDTE-AUSWAHL ---
+        let allNextbikeCities = [];
+        let selectedNextbikeCities = {{ nextbike_cities | tojson | safe }};
+
+        function escapeHtmlSettings(str) {
+            if (str === null || str === undefined) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function isCitySelected(uid) {
+            return selectedNextbikeCities.some(c => Number(c.uid) === Number(uid));
+        }
+
+        function toggleNextbikeCity(cityObj) {
+            const idx = selectedNextbikeCities.findIndex(c => Number(c.uid) === Number(cityObj.uid));
+            if (idx >= 0) {
+                selectedNextbikeCities.splice(idx, 1);
+            } else {
+                selectedNextbikeCities.push({
+                    uid: Number(cityObj.uid),
+                    name: cityObj.name,
+                    system_name: cityObj.system_name || '',
+                    domain: cityObj.domain || '',
+                    lat: Number(cityObj.lat),
+                    lon: Number(cityObj.lng !== undefined ? cityObj.lng : cityObj.lon)
+                });
+            }
+            renderNextbikeUI();
+        }
+
+        function renderNextbikeChipsAndWarning() {
+            const chipsEl = document.getElementById('nextbike-selected-chips');
+            const warnEl = document.getElementById('nextbike-distance-warning');
+            if (!chipsEl || !warnEl) return;
+
+            if (selectedNextbikeCities.length === 0) {
+                chipsEl.innerHTML = '<span style="color: #666; font-size: 0.85em;"><i>Noch keine Nextbike-Stadt ausgewählt (Nextbike-Layer ist inaktiv).</i></span>';
+                warnEl.style.display = 'none';
+                return;
+            }
+
+            const farCities = [];
+            let chipsHtml = '';
+            selectedNextbikeCities.forEach(c => {
+                const match = allNextbikeCities.find(x => Number(x.uid) === Number(c.uid));
+                const distKm = match ? match.distance_km : null;
+                if (distKm !== null && distKm > 250) {
+                    farCities.push(`${c.name} (${distKm.toFixed(0)} km)`);
+                }
+                const distBadge = distKm !== null ? ` · ${distKm.toFixed(1)} km` : '';
+                chipsHtml += `
+                    <span style="display: inline-flex; align-items: center; gap: 6px; background: #0052A5; color: white; padding: 5px 10px; border-radius: 16px; font-size: 0.85em; font-weight: bold;">
+                        🚲 ${escapeHtmlSettings(c.name)}${distBadge}
+                        <button type="button" onclick="removeNextbikeChip(${Number(c.uid)})" style="background: none; border: none; color: white; cursor: pointer; font-weight: 900; padding: 0 2px; font-size: 1em;">✕</button>
+                    </span>
+                `;
+            });
+            chipsEl.innerHTML = chipsHtml;
+
+            if (farCities.length > 0) {
+                warnEl.style.display = 'block';
+                warnEl.innerHTML = `⚠️ Hinweis: Folgende gewählte Nextbike-Standorte sind weiter als 250 km vom aktuellen Haltestellen-Datensatz entfernt: ${escapeHtmlSettings(farCities.join(', '))}`;
+            } else {
+                warnEl.style.display = 'none';
+            }
+        }
+
+        function removeNextbikeChip(uid) {
+            selectedNextbikeCities = selectedNextbikeCities.filter(c => Number(c.uid) !== Number(uid));
+            renderNextbikeUI();
+        }
+
+        function buildCityCheckboxHtml(city) {
+            const checked = isCitySelected(city.uid) ? 'checked' : '';
+            const distText = (city.distance_km !== undefined) ? `${city.distance_km.toFixed(1).replace('.', ',')} km` : '';
+            const sysText = city.system_name ? ` (${escapeHtmlSettings(city.system_name)})` : '';
+            return `
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 0.88em; padding: 4px 6px; border-radius: 4px; background: #f8fafc; border: 1px solid #e2e8f0; cursor: pointer; margin: 0;">
+                    <input type="checkbox" ${checked} onchange="onNextbikeCheckboxChange(${Number(city.uid)})" style="width: auto; margin: 0;">
+                    <span><b>${escapeHtmlSettings(city.name)}</b>${sysText} – <span style="color:#0052A5; font-weight:bold;">${distText}</span></span>
+                </label>
+            `;
+        }
+
+        function onNextbikeCheckboxChange(uid) {
+            const found = allNextbikeCities.find(c => Number(c.uid) === Number(uid));
+            if (found) toggleNextbikeCity(found);
+        }
+
+        function renderNextbikeUI() {
+            renderNextbikeChipsAndWarning();
+            const nearestEl = document.getElementById('nextbike-nearest-list');
+            if (nearestEl) {
+                if (allNextbikeCities.length === 0) {
+                    nearestEl.innerHTML = '<span style="color:#666; font-size:0.88em;">Keine Nextbike-Daten verfügbar.</span>';
+                } else {
+                    nearestEl.innerHTML = allNextbikeCities.slice(0, 8).map(buildCityCheckboxHtml).join('');
+                }
+            }
+            renderNextbikeSearchResults();
+        }
+
+        function renderNextbikeSearchResults() {
+            const input = document.getElementById('nextbike-search-input');
+            const resEl = document.getElementById('nextbike-search-results');
+            if (!input || !resEl) return;
+            const q = input.value.trim().toLowerCase();
+            if (!q) {
+                resEl.innerHTML = '<span style="color:#777; font-size:0.85em;">Suchbegriff eingeben, um weltweit zu filtern...</span>';
+                return;
+            }
+            const matches = allNextbikeCities.filter(c =>
+                (c.name || '').toLowerCase().includes(q) || (c.system_name || '').toLowerCase().includes(q)
+            ).slice(0, 24);
+            if (matches.length === 0) {
+                resEl.innerHTML = '<span style="color:#777; font-size:0.85em;">Keine passende Stadt gefunden.</span>';
+                return;
+            }
+            resEl.innerHTML = matches.map(buildCityCheckboxHtml).join('');
+        }
+
+        function loadNextbikeCitiesForDataset() {
+            const datasetSelect = document.getElementById('active_stops_dataset');
+            const dataset = datasetSelect ? datasetSelect.value : '';
+            fetch(apiUrl('/api/nextbike/cities?admin_slug={{ admin_url }}&dataset=' + encodeURIComponent(dataset)))
+                .then(r => r.json())
+                .then(data => {
+                    if (data && data.success && Array.isArray(data.cities)) {
+                        allNextbikeCities = data.cities;
+                        renderNextbikeUI();
+                    }
+                })
+                .catch(err => console.error('Nextbike-Städteliste Fehler:', err));
+        }
+
+        document.getElementById('nextbike-search-input').addEventListener('input', renderNextbikeSearchResults);
+        document.getElementById('active_stops_dataset').addEventListener('change', loadNextbikeCitiesForDataset);
+        window.addEventListener('DOMContentLoaded', loadNextbikeCitiesForDataset);
     </script>
 </body>
 </html>
