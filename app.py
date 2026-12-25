@@ -19,6 +19,7 @@ import copy
 from collections import deque
 from datetime import datetime, timedelta, timezone
 from flask import Flask, render_template, request, jsonify, redirect, send_file, Response
+from werkzeug.middleware.proxy_fix import ProxyFix
 import requests
 from requests.auth import HTTPBasicAuth
 from dotenv import load_dotenv
@@ -300,6 +301,9 @@ DEFAULT_CONFIG = {
     "share_admin_location": False,
     "admin_traccar_slug": "",
     "powerup_shop": copy.deepcopy(DEFAULT_POWERUP_SHOP_CONFIG),
+    "vapid_email": (os.getenv("VAPID_SUBJECT", "").replace("mailto:", "").strip()
+                    if (os.getenv("VAPID_SUBJECT", "").strip() and not os.getenv("VAPID_SUBJECT", "").strip().lower().endswith(".local"))
+                    else "tim.beutling@vcd-bs.de"),
     "telegram_enabled": bool(os.getenv("TELEGRAM_ENABLED", "false").lower() in ("true", "1", "yes")),
     "telegram_bot_token": os.getenv("TELEGRAM_TOKEN", ""),
     "telegram_chat_ids": os.getenv("TELEGRAM_CHAT_ID", "")
@@ -768,6 +772,243 @@ def init_db():
 
 init_db()
 load_active_stops_data()
+
+# === SUBPATH_ROUTING_START ===
+# --- DYNAMISCHE SUBPFAD- & TRACCAR-POSITIONS-KONFIGURATION ---
+DEFAULT_URL_ROUTING_CONFIG = {
+    "base_path_mode": "auto",       # "auto" (X-Forwarded-Prefix) oder "manual"
+    "base_path": "",                # z. B. "" (Root / :443) oder "/catchme"
+    "position_mode": "auto",        # "auto" (<Website-URL>/position) oder "manual"
+    "position_target": "/position"  # z. B. "/catchme/position", "/position", ":5055" oder "https://..."
+}
+
+_url_routing_lock = threading.Lock()
+_url_routing_cache = None
+
+
+def normalize_base_path(raw_path):
+    p = str(raw_path or "").strip()
+    if not p or p == "/":
+        return ""
+    if not p.startswith("/"):
+        p = "/" + p
+    return p.rstrip("/")
+
+
+def get_url_routing_config():
+    global _url_routing_cache
+    with _url_routing_lock:
+        if _url_routing_cache is not None:
+            return dict(_url_routing_cache)
+        cfg = dict(DEFAULT_URL_ROUTING_CONFIG)
+        try:
+            with sqlite3.connect(DB_FILE, timeout=5) as conn:
+                c = conn.cursor()
+                c.execute("SELECT value FROM settings WHERE key = 'url_routing_config'")
+                row = c.fetchone()
+                if row and row[0]:
+                    loaded = json.loads(row[0])
+                    if isinstance(loaded, dict):
+                        cfg.update(loaded)
+        except Exception as e:
+            app.logger.warning(f"Konnte url_routing_config nicht laden: {e}")
+
+        cfg["base_path_mode"] = "manual" if cfg.get("base_path_mode") == "manual" else "auto"
+        cfg["base_path"] = normalize_base_path(cfg.get("base_path", ""))
+        cfg["position_mode"] = "manual" if cfg.get("position_mode") == "manual" else "auto"
+        cfg["position_target"] = str(cfg.get("position_target") or "").strip()
+        _url_routing_cache = cfg
+        return dict(cfg)
+
+
+def save_url_routing_config(new_cfg):
+    global _url_routing_cache
+    cfg = get_url_routing_config()
+    if "base_path_mode" in new_cfg:
+        cfg["base_path_mode"] = "manual" if new_cfg["base_path_mode"] == "manual" else "auto"
+    if "base_path" in new_cfg:
+        cfg["base_path"] = normalize_base_path(new_cfg["base_path"])
+    if "position_mode" in new_cfg:
+        cfg["position_mode"] = "manual" if new_cfg["position_mode"] == "manual" else "auto"
+    if "position_target" in new_cfg:
+        cfg["position_target"] = str(new_cfg["position_target"] or "").strip()
+
+    with _url_routing_lock:
+        with sqlite3.connect(DB_FILE, timeout=10) as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO settings (key, value) VALUES ('url_routing_config', ?)",
+                (json.dumps(cfg, ensure_ascii=False),)
+            )
+            conn.commit()
+        _url_routing_cache = dict(cfg)
+    return dict(cfg)
+
+
+def get_effective_base_path():
+    cfg = get_url_routing_config()
+    if cfg["base_path_mode"] == "manual":
+        return cfg["base_path"]
+    header_prefix = request.headers.get("X-Forwarded-Prefix", "") or request.script_root or ""
+    if "," in header_prefix:
+        header_prefix = header_prefix.split(",")[0]
+    return normalize_base_path(header_prefix)
+
+
+def get_external_origin():
+    proto = (request.headers.get("X-Forwarded-Proto") or request.scheme or "http").split(",")[0].strip()
+    host = (request.headers.get("X-Forwarded-Host") or request.host or "").split(",")[0].strip()
+    return f"{proto}://{host}".rstrip("/")
+
+
+def get_public_base_url():
+    return f"{get_external_origin()}{get_effective_base_path()}"
+
+
+def get_traccar_position_url():
+    cfg = get_url_routing_config()
+    origin = get_external_origin()
+    prefix = get_effective_base_path()
+
+    if cfg["position_mode"] == "manual" and cfg["position_target"]:
+        target = cfg["position_target"]
+        if target.startswith(("http://", "https://")):
+            return target.rstrip("/")
+        if target.startswith(":"):
+            host_only = (request.headers.get("X-Forwarded-Host") or request.host or "").split(",")[0].strip().split(":")[0]
+            return f"http://{host_only}{target}"
+        if not target.startswith("/"):
+            target = "/" + target
+        return f"{origin}{target}"
+
+    return f"{origin}{prefix}/position"
+
+
+class DynamicPrefixMiddleware:
+    """Setzt SCRIPT_NAME aus Debug-Config oder X-Forwarded-Prefix und strippt den Prefix falls nötig."""
+    def __init__(self, wsgi_app):
+        self.wsgi_app = wsgi_app
+
+    def __call__(self, environ, start_response):
+        cfg = get_url_routing_config()
+        if cfg["base_path_mode"] == "manual":
+            prefix = cfg["base_path"]
+        else:
+            raw_hdr = environ.get("HTTP_X_FORWARDED_PREFIX", "")
+            prefix = normalize_base_path(raw_hdr.split(",")[0] if raw_hdr else "")
+
+        if prefix:
+            environ["SCRIPT_NAME"] = prefix
+            path_info = environ.get("PATH_INFO", "")
+            if path_info == prefix:
+                environ["PATH_INFO"] = "/"
+            elif path_info.startswith(prefix + "/"):
+                environ["PATH_INFO"] = path_info[len(prefix):]
+
+        return self.wsgi_app(environ, start_response)
+
+
+app.wsgi_app = DynamicPrefixMiddleware(
+    ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1, x_prefix=0)
+)
+
+
+@app.context_processor
+def inject_url_routing_vars():
+    return {
+        "app_base_path": get_effective_base_path(),
+        "traccar_position_url": get_traccar_position_url()
+    }
+
+
+_HTML_ATTR_RE = re.compile(r'((?<=\s)(?:href|src|action)=["\'])(/(?!/)[^"\']*)')
+
+
+@app.after_request
+def rewrite_html_for_subpath(response):
+    """
+    1. Injiziert window.__APP_PREFIX__, window.withAppPrefix(), fetch()/XHR-Wrapper sowie
+       einen Link-Klick-Schutz in jede HTML-Seite (auch für Hintergrund-Polling & dynamische Links).
+    2. Schreibt root-relative HTML-Attribute (href/src/action="/...") auf den aktiven Subpfad um.
+    """
+    if response.direct_passthrough or response.mimetype != "text/html":
+        return response
+
+    prefix = get_effective_base_path()
+    try:
+        html = response.get_data(as_text=True)
+    except Exception:
+        return response
+
+    bootstrap_js = f"""<script>
+(function() {{
+    var P = {json.dumps(prefix)};
+    window.__APP_PREFIX__ = P;
+    window.withAppPrefix = function(url) {{
+        if (typeof url !== 'string' || !P) return url;
+        if (!url.startsWith('/') || url.startsWith('//')) return url;
+        if (url === P || url.startsWith(P + '/')) return url;
+        return P + url;
+    }};
+    var origFetch = window.fetch;
+    if (origFetch) {{
+        window.fetch = function(input, init) {{
+            if (typeof input === 'string') {{
+                input = window.withAppPrefix(input);
+            }} else if (input && typeof Request !== 'undefined' && input instanceof Request) {{
+                try {{
+                    var u = new URL(input.url, window.location.origin);
+                    if (u.origin === window.location.origin) {{
+                        var rel = u.pathname + u.search + u.hash;
+                        var nu = window.withAppPrefix(rel);
+                        if (nu !== rel) {{
+                            input = new Request(u.origin + nu, input);
+                        }}
+                    }}
+                }} catch (e) {{}}
+            }}
+            return origFetch.call(this, input, init);
+        }};
+    }}
+    if (typeof XMLHttpRequest !== 'undefined' && XMLHttpRequest.prototype && XMLHttpRequest.prototype.open) {{
+        var origXhrOpen = XMLHttpRequest.prototype.open;
+        XMLHttpRequest.prototype.open = function(method, url) {{
+            if (typeof url === 'string') {{
+                arguments[1] = window.withAppPrefix(url);
+            }}
+            return origXhrOpen.apply(this, arguments);
+        }};
+    }}
+    function fixAnchorHref(ev) {{
+        if (!P) return;
+        var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+        if (!a) return;
+        var rawHref = a.getAttribute('href');
+        if (!rawHref || !rawHref.startsWith('/') || rawHref.startsWith('//')) return;
+        if (rawHref === P || rawHref.startsWith(P + '/')) return;
+        a.setAttribute('href', P + rawHref);
+    }}
+    document.addEventListener('click', fixAnchorHref, true);
+    document.addEventListener('auxclick', fixAnchorHref, true);
+}})();
+</script>"""
+
+    if "<head>" in html:
+        html = html.replace("<head>", "<head>\n" + bootstrap_js, 1)
+    elif "<head " in html:
+        html = re.sub(r"(<head[^>]*>)", r"\1\n" + bootstrap_js, html, count=1)
+
+    if prefix:
+        def _prefix_attr(match):
+            attr_start, path = match.group(1), match.group(2)
+            if path == prefix or path.startswith(prefix + "/"):
+                return match.group(0)
+            return f"{attr_start}{prefix}{path}"
+
+        html = _HTML_ATTR_RE.sub(_prefix_attr, html)
+
+    response.set_data(html)
+    return response
+# === SUBPATH_ROUTING_END ===
 
 
 def is_valid_admin_slug(slug):
@@ -1484,14 +1725,88 @@ def fetch_nextbike_live_for_cities(city_uids):
 vapid_keys_lock = threading.Lock()
 
 
+# === VAPID_EMAIL_FIX ===
+DEFAULT_VAPID_EMAIL = "tim.beutling@vcd-bs.de"
+
+
+def _is_invalid_vapid_subject(sub):
+    s = str(sub or "").strip().lower()
+    if not s:
+        return True
+    if s.endswith(".local") or "@localhost" in s or "://localhost" in s:
+        return True
+    if not (s.startswith("mailto:") or s.startswith("https://")):
+        return True
+    if s.startswith("mailto:"):
+        addr = s[7:]
+        if "@" not in addr:
+            return True
+        domain = addr.split("@")[-1]
+        if "." not in domain or domain.endswith(".") or domain.startswith("."):
+            return True
+    return False
+
+
+def normalize_vapid_subject(raw_val):
+    s = str(raw_val or "").strip()
+    if not s:
+        return ""
+    if s.startswith(("mailto:", "https://")):
+        return s
+    if s.startswith("http://"):
+        return "https://" + s[len("http://"):]
+    return f"mailto:{s}"
+
+
+def _clean_vapid_email_display(raw_val):
+    s = str(raw_val or "").strip()
+    if s.lower().startswith("mailto:"):
+        s = s[7:].strip()
+    return s
+
+
+def _resolve_vapid_subject(conn=None):
+    cfg_email = ""
+    db_sub = ""
+    own_conn = conn is None
+    try:
+        if own_conn:
+            conn = sqlite3.connect(DB_FILE, timeout=10)
+        c = conn.cursor()
+        c.execute("SELECT key, value FROM settings WHERE key IN ('config', 'vapid_subject')")
+        rows = {r[0]: r[1] for r in c.fetchall()}
+        if rows.get("config"):
+            try:
+                cfg = json.loads(rows["config"])
+                cfg_email = str(cfg.get("vapid_email") or "").strip()
+            except Exception:
+                pass
+        db_sub = (rows.get("vapid_subject") or "").strip()
+    except Exception:
+        pass
+    finally:
+        if own_conn and conn is not None:
+            conn.close()
+
+    candidates = [
+        normalize_vapid_subject(cfg_email),
+        normalize_vapid_subject(os.getenv("VAPID_SUBJECT", "")),
+        normalize_vapid_subject(db_sub),
+        normalize_vapid_subject(DEFAULT_VAPID_EMAIL),
+    ]
+    for cand in candidates:
+        if not _is_invalid_vapid_subject(cand):
+            return cand
+    return f"mailto:{DEFAULT_VAPID_EMAIL}"
+
+
 def get_vapid_keys():
-    """Liest VAPID-Schlüssel aus .env oder settings-Tabelle; generiert und persistiert sie einmalig bei Bedarf."""
+    """Liest VAPID-Schlüssel aus .env oder settings-Tabelle; nutzt Kontakt-E-Mail aus Settings (kein .local)."""
     env_pub = os.getenv("VAPID_PUBLIC_KEY", "").strip()
     env_priv = os.getenv("VAPID_PRIVATE_KEY", "").strip()
-    env_sub = os.getenv("VAPID_SUBJECT", "").strip() or "mailto:admin@catchme.local"
 
     if env_pub and env_priv:
-        return env_pub, env_priv, env_sub
+        return env_pub, env_priv, _resolve_vapid_subject()
 
     with vapid_keys_lock:
         with sqlite3.connect(DB_FILE, timeout=10) as conn:
@@ -1500,9 +1815,13 @@ def get_vapid_keys():
             rows = {r[0]: r[1] for r in c.fetchall()}
             pub = (rows.get("vapid_public_key") or "").strip()
             priv = (rows.get("vapid_private_key") or "").strip()
-            sub = (rows.get("vapid_subject") or "").strip() or env_sub
+            db_sub = (rows.get("vapid_subject") or "").strip()
+            sub = _resolve_vapid_subject(conn)
 
             if pub and priv:
+                if sub != db_sub:
+                    c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('vapid_subject', ?)", (sub,))
+                    conn.commit()
                 return pub, priv, sub
 
             vapid = Vapid()
@@ -1520,7 +1839,6 @@ def get_vapid_keys():
             c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('vapid_subject', ?)", (sub,))
             conn.commit()
             return pub, priv, sub
-
 
 def _normalize_push_preferences(raw_prefs):
     prefs = dict(DEFAULT_PUSH_PREFERENCES)
@@ -3624,7 +3942,7 @@ def login_admin():
 
     if pw == ADMIN_PASSWORD:
         login_rate_limiter.record_success(ip, target)
-        return jsonify({'success': True, 'redirect_url': f"/adminconsole-{ADMIN_SLUG}"})
+        return jsonify({'success': True, 'redirect_url': f"{get_effective_base_path()}/adminconsole-{ADMIN_SLUG}"})
 
     login_rate_limiter.record_failure(ip, target)
     return jsonify({'success': False, 'error': 'Falsches Admin-Passwort!'})
@@ -3777,7 +4095,7 @@ def admin(admin_slug):
     config = state["config"]
     team_urls = {}
     teams_list = []
-    base_url = request.host_url.rstrip('/')
+    base_url = get_public_base_url()
     team_names_map = {t_id: d["display_name"] for t_id, d in state["teams_data"].items()}
 
     for t_id, data in state["teams_data"].items():
@@ -3901,6 +4219,9 @@ def admin_settings(admin_slug):
             if not available_datasets:
                 available_datasets = [active_dataset]
 
+            if not config.get("vapid_email") or str(config.get("vapid_email")).lower().endswith(".local"):
+                config["vapid_email"] = _clean_vapid_email_display(_resolve_vapid_subject(conn))
+
             # Telegram-Daten für das Template maskieren (keine Klartext-Ausgabe!)
             raw_token = str(config.get("telegram_bot_token", "")).strip()
             has_telegram_token = bool(raw_token)
@@ -3962,6 +4283,21 @@ def admin_settings(admin_slug):
         config["stop_radius_meters"] = float(data.get("stop_radius_meters", config.get("stop_radius_meters", 100)))
         config["enable_geofences"] = bool(data.get("enable_geofences", config.get("enable_geofences", False)))
         config["telegram_enabled"] = bool(data.get("telegram_enabled", False))
+
+        # Web-Push / VAPID Kontakt-E-Mail speichern & validieren
+        if "vapid_email" in data:
+            raw_vapid_email = str(data.get("vapid_email") or "").strip()
+            if raw_vapid_email:
+                norm_sub = normalize_vapid_subject(raw_vapid_email)
+                if _is_invalid_vapid_subject(norm_sub):
+                    return jsonify({
+                        'success': False,
+                        'error': 'Ungültige Web-Push E-Mail-Adresse (bitte echte Domain verwenden, kein .local oder localhost).'
+                    }), 400
+                config["vapid_email"] = _clean_vapid_email_display(raw_vapid_email) if not raw_vapid_email.startswith("https://") else raw_vapid_email
+                conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('vapid_subject', ?)", (norm_sub,))
+            else:
+                config["vapid_email"] = ""
 
         # Nextbike-Städte speichern
         if "nextbike_cities" in data and isinstance(data["nextbike_cities"], list):
@@ -5830,7 +6166,7 @@ def team_manifest(slug):
     if not team_data:
         return jsonify({"error": "Team nicht gefunden"}), 404
 
-    prefix = (request.script_root or request.headers.get("X-Forwarded-Prefix", "") or "").rstrip("/")
+    prefix = get_effective_base_path()
     team_name = team_data.get("display_name", "Team")
     manifest = {
         "name": f"Catch Me - {team_name}",
@@ -7387,6 +7723,33 @@ def traccar_debug_log_settings(admin_slug):
         'settings': LOG_SETTINGS,
         'file_exists': os.path.exists(TRACCAR_LOG_FILE)
     })
+
+
+# === SUBPATH_DEBUG_ROUTE ===
+@app.route('/api/traccar_debug/<admin_slug>/url_config', methods=['GET', 'POST'])
+def traccar_debug_url_config(admin_slug):
+    if not is_valid_admin_slug(admin_slug):
+        return jsonify({'success': False, 'error': 'Zugriff verweigert'}), 403
+
+    if request.method == 'POST':
+        data = request.get_json(silent=True) or {}
+        cfg = save_url_routing_config(data)
+    else:
+        cfg = get_url_routing_config()
+
+    return jsonify({
+        'success': True,
+        'config': cfg,
+        'detected': {
+            'host': request.headers.get('X-Forwarded-Host') or request.host,
+            'proto': request.headers.get('X-Forwarded-Proto') or request.scheme,
+            'forwarded_prefix': request.headers.get('X-Forwarded-Prefix', ''),
+            'effective_base_path': get_effective_base_path(),
+            'public_base_url': get_public_base_url(),
+            'traccar_position_url': get_traccar_position_url()
+        }
+    })
+
 
 @app.route('/api/traccar_debug/<admin_slug>/download_log')
 def traccar_debug_download_log(admin_slug):

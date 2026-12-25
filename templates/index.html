@@ -360,7 +360,7 @@
             
             fetch('/api/login_team', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ team_id: teamId, pin: pin })
             }).then(r => r.json()).then(data => {
-                if (data.success) { window.location.href = '/team/' + data.slug; } else { alert(data.error); }
+                if (data.success) { window.location.href = window.withAppPrefix('/team/' + data.slug); } else { alert(data.error); }
             }).catch(() => alert("Netzwerkfehler!"));
         }
 
@@ -370,7 +370,7 @@
 
             fetch('/api/login_admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pass })
             }).then(r => r.json()).then(data => {
-                if (data.success) { window.location.href = data.redirect_url; } else { alert(data.error); }
+                if (data.success) { window.location.href = window.withAppPrefix(data.redirect_url); } else { alert(data.error); }
             }).catch(() => alert("Netzwerkfehler!"));
         }
     </script>

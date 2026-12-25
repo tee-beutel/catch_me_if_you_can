@@ -315,6 +315,54 @@
             </div>
         </div>
 
+        <!-- === SUBPATH_CONFIG_CARD === -->
+        <!-- URL- & Subpfad-Konfiguration -->
+        <div class="card">
+            <h2>URL- &amp; Subpfad-Konfiguration</h2>
+            <div class="status-row">
+                <span>Erkannter Proxy-Prefix</span>
+                <code id="url-det-hdr">-</code>
+            </div>
+            <div class="status-row">
+                <span>Aktive Website-URL</span>
+                <code id="url-det-base" style="word-break: break-all;">-</code>
+            </div>
+            <div class="status-row">
+                <span>Aktive Positions-URL</span>
+                <code id="url-det-pos" style="word-break: break-all;">-</code>
+            </div>
+
+            <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 10px;">
+                <div>
+                    <label style="display:block; font-size:0.82rem; color:var(--muted); margin-bottom:4px;">Website-Subpfad Modus</label>
+                    <select id="cfg-base-mode" onchange="toggleUrlConfigInputs()" style="width:100%; padding:8px; background:#0f172a; color:#f8fafc; border:1px solid var(--border); border-radius:4px;">
+                        <option value="auto">Automatisch (Proxy-Header X-Forwarded-Prefix / sonst Root)</option>
+                        <option value="manual">Manuell festlegen</option>
+                    </select>
+                </div>
+                <div id="cfg-base-manual-wrap" style="display:none;">
+                    <label style="display:block; font-size:0.82rem; color:var(--muted); margin-bottom:4px;">Fester Website-Subpfad (leer oder "/" für direkt unter :443, sonst z. B. "/catchme")</label>
+                    <input type="text" id="cfg-base-path" placeholder="/catchme oder /" style="width:100%; padding:8px; background:#0f172a; color:#f8fafc; border:1px solid var(--border); border-radius:4px;">
+                </div>
+
+                <div>
+                    <label style="display:block; font-size:0.82rem; color:var(--muted); margin-bottom:4px;">Traccar Positions-Endpunkt Modus</label>
+                    <select id="cfg-pos-mode" onchange="toggleUrlConfigInputs()" style="width:100%; padding:8px; background:#0f172a; color:#f8fafc; border:1px solid var(--border); border-radius:4px;">
+                        <option value="auto">Automatisch (&lt;Website-URL&gt;/position)</option>
+                        <option value="manual">Manuell festlegen</option>
+                    </select>
+                </div>
+                <div id="cfg-pos-manual-wrap" style="display:none;">
+                    <label style="display:block; font-size:0.82rem; color:var(--muted); margin-bottom:4px;">Positions-Pfad, Port oder volle URL (z. B. "/catchme/position", "/position", ":5055" oder "https://...")</label>
+                    <input type="text" id="cfg-pos-target" placeholder="/catchme/position oder :5055" style="width:100%; padding:8px; background:#0f172a; color:#f8fafc; border:1px solid var(--border); border-radius:4px;">
+                </div>
+
+                <button class="btn btn-green" style="width:100%; justify-content:center; margin-top:4px;" onclick="saveUrlConfig()">
+                    💾 URL- &amp; Positions-Pfade speichern
+                </button>
+            </div>
+        </div>
+
         <!-- Logging & Export -->
         <div class="card">
             <h2>Logging & Diagnose-Export</h2>
@@ -922,6 +970,65 @@
             btn.innerHTML = "📥 update.py ausführen";
         }
     }
+
+    // === SUBPATH_CONFIG_JS ===
+    function toggleUrlConfigInputs() {
+        const baseManual = document.getElementById('cfg-base-mode').value === 'manual';
+        const posManual = document.getElementById('cfg-pos-mode').value === 'manual';
+        document.getElementById('cfg-base-manual-wrap').style.display = baseManual ? 'block' : 'none';
+        document.getElementById('cfg-pos-manual-wrap').style.display = posManual ? 'block' : 'none';
+    }
+
+    function applyUrlConfigResponse(data) {
+        if (!data || !data.success) return;
+        const cfg = data.config || {};
+        const det = data.detected || {};
+        document.getElementById('cfg-base-mode').value = cfg.base_path_mode || 'auto';
+        document.getElementById('cfg-base-path').value = cfg.base_path || '/';
+        document.getElementById('cfg-pos-mode').value = cfg.position_mode || 'auto';
+        document.getElementById('cfg-pos-target').value = cfg.position_target || '/position';
+        document.getElementById('url-det-hdr').textContent = det.forwarded_prefix || '(kein Header -> Root)';
+        document.getElementById('url-det-base').textContent = det.public_base_url || '-';
+        document.getElementById('url-det-pos').textContent = det.traccar_position_url || '-';
+        toggleUrlConfigInputs();
+    }
+
+    async function fetchUrlConfig() {
+        try {
+            const res = await fetch(`/api/traccar_debug/${ADMIN_SLUG}/url_config`);
+            const data = await res.json();
+            applyUrlConfigResponse(data);
+        } catch (e) {
+            console.error("Fehler beim Laden der URL-Konfiguration:", e);
+        }
+    }
+
+    async function saveUrlConfig() {
+        const payload = {
+            base_path_mode: document.getElementById('cfg-base-mode').value,
+            base_path: document.getElementById('cfg-base-path').value.trim(),
+            position_mode: document.getElementById('cfg-pos-mode').value,
+            position_target: document.getElementById('cfg-pos-target').value.trim()
+        };
+        try {
+            const res = await fetch(`/api/traccar_debug/${ADMIN_SLUG}/url_config`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (data.success) {
+                applyUrlConfigResponse(data);
+                alert(`✅ Gespeichert!\n\nWebsite: ${data.detected.public_base_url}\nPosition: ${data.detected.traccar_position_url}\n\nHinweis: Lade die Seite ggf. unter der neuen Adresse neu.`);
+            } else {
+                alert("❌ Fehler: " + (data.error || "Unbekannt"));
+            }
+        } catch (e) {
+            alert("❌ Netzwerkfehler beim Speichern: " + e);
+        }
+    }
+
+    fetchUrlConfig();
 
     fetchLogStatus();
     loadStatus();
