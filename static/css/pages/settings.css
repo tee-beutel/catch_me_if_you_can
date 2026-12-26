@@ -1,0 +1,46 @@
+/* Settings Page */
+.settings-sticky-bar {
+    position: sticky;
+    bottom: 0;
+    background: var(--vcd-dark-petrol);
+    color: var(--vcd-white);
+    border-top: 4px solid var(--vcd-green);
+    padding: var(--sp-3) var(--sp-4);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    z-index: 900;
+}
+
+.logo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: var(--sp-3);
+}
+
+.logo-option {
+    border: 2px solid var(--vcd-border);
+    padding: var(--sp-2);
+    background: var(--vcd-white);
+    cursor: pointer;
+    text-align: center;
+}
+
+.logo-option.is-dark-preview {
+    background: #17272e;
+    color: #fff;
+}
+
+.logo-option.is-selected {
+    border-color: var(--vcd-petrol);
+    outline: 2px solid var(--vcd-green);
+}
+
+.logo-option img {
+    max-width: 100%;
+    height: 48px;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto 6px auto;
+}

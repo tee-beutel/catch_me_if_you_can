@@ -1,0 +1,16 @@
+{% macro accordion(key, title, meta='', open=false) %}
+<details class="vcd-accordion" data-acc-key="{{ key }}"{% if open %} open{% endif %}>
+    <summary>
+        <span class="vcd-accordion-title">
+            <span class="vcd-accordion-chevron">▸</span>
+            <span>{{ title }}</span>
+        </span>
+        {% if meta %}
+        <span class="vcd-accordion-meta">{{ meta }}</span>
+        {% endif %}
+    </summary>
+    <div class="vcd-accordion-body">
+        {{ caller() }}
+    </div>
+</details>
+{% endmacro %}

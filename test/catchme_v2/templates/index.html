@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Catch Me If You Can – {{ branding.organization_name }}{% endblock %}
+{% block body_class %}vcd-dot-grid{% endblock %}
+
+{% block body %}
+<div class="vcd-timer-bar" id="top-timer">Zeit wird synchronisiert...</div>
+
+<section class="index-hero">
+    <div class="index-hero-inner">
+        <div>
+            <div class="vcd-keyvisual">
+                <div class="vcd-kv-main">Catch me</div>
+                <div class="vcd-kv-sub">if you can</div>
+            </div>
+            <p style="margin:22px 0 0 0;font-weight:700;font-size:0.95rem;color:#E6F5F7;">
+                ÖPNV-Verfolgungsspiel · {{ branding.organization_name }}
+            </p>
+        </div>
+        {% if logos.startpage %}
+        <div class="vcd-logo-frame">
+            <img src="{{ logos.startpage }}" alt="{{ branding.organization_name }}" class="vcd-logo-img" style="height:56px;">
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<main class="vcd-container">
+    {% if phase == 'finished' %}
+        {% set top_score = leaderboard[0].score if leaderboard|length > 0 else 0 %}
+        {% set winners = [] %}
+        {% for entry in leaderboard %}
+            {% if entry.score == top_score %}
+                {% set _ = winners.append(entry.display_name) %}
+            {% endif %}
+        {% endfor %}
+        <div class="winner-banner">
+            <h2 style="margin-bottom:6px;color:var(--vcd-petrol-dark);">🏆 Spiel beendet!</h2>
+            <div style="font-size:1.05rem;">Sieger mit <b>{{ top_score }} Punkten</b>:</div>
+            <div style="font-family:var(--font-slab);font-size:2rem;font-weight:700;color:var(--vcd-orange);margin-top:6px;">
+                {{ winners | join(' & ') }}
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="index-grid">
+        <!-- Linke Spalte: Rangliste & Team Login -->
+        <div>
+            <div class="vcd-card">
+                <div class="vcd-card-header">
+                    <h2>Aktuelle Rangliste</h2>
+                    <span class="badge badge-petrol">{{ phase | upper }}</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="vcd-table">
+                        <thead>
+                            <tr>
+                                <th style="width:65px;">Platz</th>
+                                <th>Team</th>
+                                <th style="width:90px;">Punkte</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboard-tbody">
+                            {% for entry in leaderboard %}
+                            <tr>
+                                <td><b>#{{ loop.index }}</b></td>
+                                <td>
+                                    {{ entry.display_name }}
+                                    <span class="badge role-{{ entry.role }}" style="margin-left:6px;">{{ entry.role }}</span>
+                                </td>
+                                <td style="font-weight:900;color:var(--vcd-petrol-dark);">{{ entry.score }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="3" style="text-align:center;color:var(--vcd-ink-muted);">Noch keine Teams im Spiel.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="vcd-card vcd-card--green">
+                <div class="vcd-card-header">
+                    <h2>Team-Login</h2>
+                </div>
+                <form id="team-login-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="team-select">Team auswählen</label>
+                            <select id="team-select" required>
+                                <option value="">-- Bitte wählen --</option>
+                                {% for t in teams %}
+                                <option value="{{ t.id }}">{{ t.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="team-pin">Team-PIN</label>
+                            <input type="password" id="team-pin" placeholder="PIN eingeben" autocomplete="current-password" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-petrol btn-block">Zum Team-Dashboard</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Rechte Spalte: Live-Ticker, Replay, Anleitung & Einklappbarer Admin-Login -->
+        <div>
+            <div class="vcd-card">
+                <div class="vcd-card-header">
+                    <h2>Live-Ticker</h2>
+                </div>
+                <div id="ticker-content" class="ticker-list">
+                    <div class="ticker-row" style="color:var(--vcd-ink-muted);">Lade Ticker...</div>
+                </div>
+            </div>
+
+            <div class="vcd-card vcd-card--orange">
+                <div class="vcd-card-header">
+                    <h3>Replay &amp; Spielregeln</h3>
+                </div>
+                {% if phase in ['pre_game', 'game'] %}
+                    {% set now_ms = (now_time | string | replace('Z', '+00:00')) %}
+                    {% set mid_ms = (mid_time | string | replace('Z', '+00:00')) %}
+                    {% if mid_time and mid_time != 'None' and now_ms >= mid_ms %}
+                        <div class="vcd-callout">
+                            Die 1. Halbzeit ist abgeschlossen – das Replay bis zur Halbzeit ist freigeschaltet.
+                        </div>
+                        <a href="{{ app_base_path }}/replay" class="btn btn-petrol btn-block" style="margin-bottom:10px;">🎬 Replay der 1. Halbzeit öffnen</a>
+                    {% else %}
+                        <div class="vcd-callout" style="margin-bottom:12px;">
+                            Das Spiel-Replay wird ab der Halbzeitpause freigeschaltet.
+                        </div>
+                    {% endif %}
+                {% elif phase in ['post_game', 'finished'] %}
+                    <a href="{{ app_base_path }}/replay" class="btn btn-petrol btn-block" style="margin-bottom:10px;">🎬 Komplettes Spiel-Replay öffnen</a>
+                {% else %}
+                    <div class="vcd-callout" style="margin-bottom:12px;">
+                        Das Replay steht ab der Halbzeitpause zur Verfügung.
+                    </div>
+                {% endif %}
+                <a href="{{ app_base_path }}/rules.html" class="btn btn-outline btn-block">→ Spielanleitung &amp; Datenschutz</a>
+            </div>
+
+            <details class="vcd-accordion">
+                <summary>Spielleitung / Admin-Login</summary>
+                <div class="vcd-accordion-body">
+                    <form id="admin-login-form">
+                        <div class="form-group">
+                            <label class="form-label" for="admin-pass">Admin-Passwort</label>
+                            <input type="password" id="admin-pass" placeholder="Passwort eingeben" autocomplete="current-password">
+                        </div>
+                        <button type="submit" class="btn btn-dark btn-block">Als Spielleitung einloggen</button>
+                    </form>
+                </div>
+            </details>
+        </div>
+    </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.__INDEX_CONFIG__ = {
+        nowTime: {{ now_time | tojson }},
+        startTime: {{ start_time | tojson }},
+        endTime: {{ end_time | tojson }},
+        midTime: {{ mid_time | tojson }},
+        enableSwap: {{ enable_swap | tojson }},
+        initialLogs: {{ action_log | tojson }}
+    };
+</script>
+<script type="module" src="{{ app_base_path }}/static/js/pages/index.js"></script>
+{% endblock %}

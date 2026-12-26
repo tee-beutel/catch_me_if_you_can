@@ -1,378 +1,107 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Catch Me - Startseite</title>
-    <!-- VCD Hausschriften laden -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@700&family=Roboto:wght@400;700;900&display=swap" rel="stylesheet">
-    <style>
-    body { font-family: 'Roboto', Arial, sans-serif; background-color: #f4f7f6; color: #333; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; }
-    .timer-bar { width: 100%; background: #333; color: white; padding: 12px 15px; text-align: center; font-weight: 900; font-family: 'Roboto', sans-serif; font-size: 1.1em; box-sizing: border-box; box-shadow: 0 2px 5px rgba(0,0,0,0.2); margin-bottom: 25px; }
-    .timer-alert { background: #EB6502; }
-    
-    .container { max-width: 650px; width: 100%; margin-bottom: 30px; padding: 0 20px; box-sizing: border-box; }
-    .box { background: white; padding: 25px; border: 1px solid #ddd; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 25px; }
-    
-    h1, h2, h3 { font-family: 'Roboto Slab', serif; font-weight: 700; color: #049EAB; }
-    h1 { text-align: center; margin-bottom: 30px; font-size: 2.2em; }
-    h2 { margin-top: 0; border-bottom: 2px solid #049EAB; padding-bottom: 10px; font-size: 1.5em; }
+{% extends "base.html" %}
+{% from "partials/accordion_macros.html" import accordion %}
 
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th, td { padding: 12px 10px; text-align: left; border-bottom: 1px solid #eee; }
-    th { background: #f8f9fa; font-weight: 700; font-size: 1.1em; color: #049EAB; border-bottom: 2px solid #049EAB; }
-    tr:last-child td { border-bottom: none; }
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js" defer></script>
+{% endblock %}
 
-    .role-badge { font-size: 0.7em; padding: 4px 8px; color: white; margin-left: 8px; text-transform: uppercase; font-weight: 900; vertical-align: middle; }
-    .role-fänger { background-color: #EB6502; }
-    .role-läufer { background-color: #AEC905; color: #333; }
-    .role-keine { background-color: #6c757d; color: white; }
-    .score { font-weight: 900; color: #049EAB; font-size: 1.1em; }
+{% block body %}
+{% include "partials/keyvisual.html" %}
+{% include "partials/timer_bar.html" %}
 
-    .form-group { margin-bottom: 15px; }
-    label { display: block; font-weight: 700; margin-bottom: 8px; color: #555; }
-    select, input[type="password"] { width: 100%; padding: 12px; border: 1px solid #ccc; box-sizing: border-box; font-size: 16px; font-family: 'Roboto', sans-serif; }
-    
-    /* Input-Handling für Formulare im Row-Layout */
-    input[type="text"], input[type="number"], input[type="datetime-local"], textarea {
-        width: 100%;
-        padding: 12px;
-        border: 1px solid #ccc;
-        box-sizing: border-box;
-        font-size: 16px;
-        font-family: 'Roboto', sans-serif;
-    }
-
-    .btn { width: 100%; padding: 14px; border: none; cursor: pointer; font-family: 'Roboto', sans-serif; font-weight: 900; color: white; font-size: 16px; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 10px; transition: background 0.2s; }
-    .btn-petrol { background-color: #049EAB; }
-    .btn-petrol:hover { background-color: #038c98; }
-    .btn-dark { background-color: #333; }
-    .btn-dark:hover { background-color: #111; }
-    
-    .admin-section { margin-top: 50px; border-top: 2px solid #ccc; padding-top: 30px; }
-
-    .logo-container { text-align: center; margin-bottom: 20px; }
-    .logo-container img { max-width: 300px; height: auto; }
-    
-    /* Flexbox-Row für nebeneinanderstehende Elemente */
-    .row { display: flex; gap: 15px; flex-wrap: wrap; }
-    .row .form-group { flex: 1; min-width: 200px; }
-
-    /* Ticker Styles */
-    .ticker-container { max-height: 250px; overflow-y: auto; background: #fdfdfd; padding: 10px; font-size: 0.9em; border: 1px solid #eee; }
-    .ticker-entry { padding: 8px 0; border-bottom: 1px solid #eee; line-height: 1.4; }
-    .ticker-entry:last-child { border-bottom: none; }
-    .ticker-time { font-weight: 900; color: #049EAB; margin-right: 8px; font-size: 0.85em; }
-    .ticker-system { font-weight: bold; color: #EB6502; }
-
-    @media (max-width: 480px) {
-        .row { flex-direction: column; gap: 0; }
-        .row .form-group { min-width: 100%; }
-    }
-    </style>
-</head>
-<body>
-    <div class="timer-bar" id="top-timer">Zeit wird synchronisiert...</div>
-
-    <div class="container">
-        <div class="logo-container">
-            <img src="/static/VCD-Logo_UZ-unten_RGB_NI01.png" alt="VCD Logo Kreisverband Braunschweig">
-        </div>
-        
-        <h1>Catch Me If You Can</h1>
-
-        <!-- GEWINNER ANZEIGE -->
-        {% if phase == 'finished' %}
-            {% set top_score = leaderboard[0].score if leaderboard|length > 0 else 0 %}
-            {% set winners = [] %}
-            {% for entry in leaderboard %}
-                {% if entry.score == top_score %}
-                    {% set _ = winners.append(entry.display_name) %}
-                {% endif %}
-            {% endfor %}
-            <div class="box" style="text-align: center; border: 2px solid #049EAB; background-color: #e6f7f8;">
-                <h2 style="border:none; margin-bottom: 5px;">🏆 Spiel beendet! 🏆</h2>
-                <p style="font-size: 1.2em; margin-bottom: 10px;">Die Sieger mit <b>{{ top_score }} Punkten</b>:</p>
-                <h1 style="color: #EB6502; margin-top: 0; font-size: 2.2em;">{{ winners | join(' & ') }}</h1>
+<main class="vcd-container">
+    <div class="vcd-grid-2">
+        <div>
+            <div class="vcd-card">
+                <div class="vcd-card-header">
+                    <h2>Rangliste</h2>
+                    <span class="vcd-badge vcd-badge--petrol">Live</span>
+                </div>
+                <table class="vcd-table">
+                    <thead>
+                        <tr><th>#</th><th>Team</th><th>Rolle</th><th>Punkte</th></tr>
+                    </thead>
+                    <tbody id="index-leaderboard-body">
+                        {% for row in leaderboard %}
+                        <tr>
+                            <td><strong>#{{ loop.index }}</strong></td>
+                            <td>{{ row.display_name }}</td>
+                            <td>
+                                {% if row.role == 'runner' %}<span class="vcd-badge vcd-badge--runner">Läufer</span>
+                                {% elif row.role == 'catcher' %}<span class="vcd-badge vcd-badge--catcher">Fänger</span>
+                                {% else %}<span class="vcd-badge">Offen</span>{% endif %}
+                            </td>
+                            <td><strong>{{ row.score }}</strong></td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4">Noch keine aktiven Teams.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
-        {% endif %}
-        
-        <div class="box">
-            <h2>Aktuelles Leaderboard</h2>
-            <table id="leaderboard-table">
-                <tr>
-                    <th>Platz</th>
-                    <th>Team</th>
-                    <th>Punkte</th>
-                </tr>
-                {% for entry in leaderboard %}
-                <tr>
-                    <td><b>#{{ loop.index }}</b></td>
-                    <td>
-                        {{ entry.display_name }}
-                        <span class="role-badge role-{{ entry.role }}">{{ entry.role }}</span>
-                    </td>
-                    <td class="score">{{ entry.score }}</td>
-                </tr>
-                {% else %}
-                <tr><td colspan="3" style="text-align: center; color: #777;">Noch keine Teams im Spiel.</td></tr>
-                {% endfor %}
-            </table>
-        </div>
-        
-        <div class="box">
-            <h2>Team Login</h2>
-            <div class="form-group">
-                <label for="team-select">Dein Team:</label>
-                <select id="team-select">
-                    <option value="">-- Bitte wählen --</option>
-                    {% for t in teams %}
-                    <option value="{{ t.id }}">{{ t.name }}</option>
+
+            <div class="vcd-card">
+                <div class="vcd-card-header">
+                    <h2>Live-Ticker</h2>
+                </div>
+                <ul id="index-ticker-list" class="vcd-arrow-list">
+                    {% for item in ticker %}
+                    <li>{{ item.description }}</li>
+                    {% else %}
+                    <li style="color:var(--vcd-text-muted);">Noch keine Spielereignisse.</li>
                     {% endfor %}
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="team-pin">Team PIN / Passwort:</label>
-                <input type="password" id="team-pin" placeholder="PIN eingeben">
-            </div>
-            <button class="btn btn-petrol" onclick="loginTeam()">Zum Team-Dashboard</button>
-        </div>
-
-        <div class="box" id="live-ticker-box">
-            <h2>Live Ticker</h2>
-            <div id="ticker-content" class="ticker-container">
-                Lade Ticker...
+                </ul>
             </div>
         </div>
 
-        {% if phase in ['pre_game', 'game'] %}
-            {% set now_ms = (now_time | string | replace('Z', '+00:00')) %}
-            {% set mid_ms = (mid_time | string | replace('Z', '+00:00')) %}
-            
-            {% if mid_time and mid_time != 'None' and now_ms >= mid_ms %}
-                <div class="box" style="text-align: center; border-left: 4px solid #049EAB; background: #e6f7f8;">
-                    <h3 style="margin-top: 0; color: #049EAB;">🎬 Replay der 1. Halbzeit</h3>
-                    <p style="font-size: 0.95em; color: #555;">Die 1. Halbzeit ist abgeschlossen. Ihr könnt euch den bisherigen Spielverlauf jetzt im Replay ansehen.</p>
-                    <a href="/replay" class="btn btn-petrol" style="display:inline-block; width:auto; text-decoration:none; padding:12px 24px; border-radius:4px;">Replay öffnen</a>
+        <div>
+            <div class="vcd-card">
+                <div class="vcd-card-header">
+                    <h2>Team-Login</h2>
                 </div>
-            {% else %}
-                <div class="box" style="text-align: center; border: 1px dashed #ccc; background: #fcfcfc;">
-                    <p style="color: #888; font-size: 0.9em; margin: 0;">Das Replay (Karte des Spielverlaufs) ist in der 1. Halbzeit gesperrt und wird zur Halbzeitpause freigeschaltet.</p>
-                </div>
-            {% endif %}
-        {% elif phase == 'post_game' or phase == 'finished' %}
-        <div style="text-align: center; margin: 25px 0;">
-            <a href="/replay" class="btn btn-petrol" style="display:inline-block; width:auto; text-decoration:none; padding:15px 30px; border-radius:4px; font-size: 1.15em; font-weight: 900; box-shadow: 0 4px 12px rgba(4,158,171,0.3);">🎬 Komplettes Replay ansehen</a>
-        </div>
-        {% endif %}
-
-        <div style="text-align: center; margin: 40px 0;">
-            <a href="/rules.html" class="btn btn-neutral" style="display:inline-block; width:auto; text-decoration:none; background:#6c757d; color:white; padding:12px 24px; border-radius:4px;">Hier geht's zur Anleitung</a>
-        </div>
-        
-        <div class="admin-section">
-            <h3 style="color: #666; text-align: center; margin-bottom: 20px;">Spielleiter Bereich</h3>
-            <div class="form-group">
-                <input type="password" id="admin-pass" placeholder="Admin Passwort eingeben">
+                <form id="team-login-form">
+                    <div class="vcd-field">
+                        <label for="login-team-name">Teamname</label>
+                        <input id="login-team-name" class="vcd-input" type="text" required placeholder="z. B. Team Alpha">
+                    </div>
+                    <div class="vcd-field">
+                        <label for="login-team-pin">Team-PIN</label>
+                        <input id="login-team-pin" class="vcd-input" type="password" required placeholder="PIN eingeben">
+                    </div>
+                    <button type="submit" class="vcd-btn vcd-btn--green">Zum Team-Dashboard</button>
+                </form>
             </div>
-            <button class="btn btn-dark" onclick="loginAdmin()">Als Admin einloggen</button>
+
+            <div class="vcd-card">
+                <div class="vcd-card-header">
+                    <h2>Spielinfo, Regeln & Replay</h2>
+                </div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                    <a class="vcd-btn" href="{{ url_for('public.rules') }}">Spielanleitung & Datenschutz</a>
+                    <span id="index-replay-box">
+                        {% if replay_public %}
+                        <a class="vcd-btn vcd-btn--green" href="{{ url_for('public.public_replay') }}">Replay öffnen</a>
+                        {% else %}
+                        <span class="vcd-badge">Replay ab Halbzeit verfügbar</span>
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+
+            {% call accordion('admin_login', 'Spielleiter-Login', 'Nur für Admins') %}
+            <form id="admin-login-form">
+                <div class="vcd-field">
+                    <label for="login-admin-pw">Admin-Passwort</label>
+                    <input id="login-admin-pw" class="vcd-input" type="password" required>
+                </div>
+                <button type="submit" class="vcd-btn vcd-btn--orange">Admin-Konsole öffnen</button>
+            </form>
+            {% endcall %}
         </div>
     </div>
+</main>
+{% endblock %}
 
-    <script>
-        const serverNowStr = "{{ now_time }}";
-        const startStr = "{{ start_time }}";
-        const endStr = "{{ end_time }}";
-        const midStr = "{{ mid_time }}";
-        const enableSwap = {{ 'true' if enable_swap else 'false' }};
-        
-        let serverOffset = 0;
-        let startTs = 0, endTs = 0, midTs = 0, postEndTs = 0;
-        let lastKnownPhase = null;
-        
-        if (serverNowStr && startStr && endStr) {
-            const serverNow = new Date(serverNowStr).getTime();
-            serverOffset = serverNow - Date.now();
-            startTs = new Date(startStr).getTime();
-            endTs = new Date(endStr).getTime();
-            postEndTs = endTs + (5 * 60 * 1000);
-            if (midStr && midStr !== "None") midTs = new Date(midStr).getTime();
-        }
-
-        let reloadedTrigger = false;
-
-        function updateTimer() {
-            const timerBar = document.getElementById('top-timer');
-            if (!startTs || !endTs) { timerBar.innerHTML = "Aktuell ist kein Spiel geplant."; return; }
-            
-            const now = Date.now() + serverOffset;
-            const preStartTs = startTs - (5 * 60 * 1000);
-            
-            const formatTime = (diff) => {
-                const s = Math.floor(diff / 1000); const m = Math.floor(s / 60); const h = Math.floor(m / 60);
-                return `${h.toString().padStart(2, '0')}:${(m % 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
-            };
-            
-            const startDateFormatted = new Date(startTs).toLocaleString('de-DE', { weekday: 'long', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
-
-            let text = "";
-            if (now < preStartTs) {
-                text = "Spiel in Vorbereitung. Start am " + startDateFormatted;
-            } else if (now >= preStartTs && now < startTs) {
-                text = "PRE-GAME! Spiel startet in " + formatTime(startTs - now);
-            } else if (now >= startTs && now <= endTs) {
-                let swapText = "";
-                if (enableSwap && midTs && now < midTs) swapText = " | Rollentausch in " + formatTime(midTs - now);
-                text = "SPIEL LÄUFT! Ende in " + formatTime(endTs - now) + swapText;
-                timerBar.classList.add('timer-alert');
-            } else if (now > endTs && now <= postEndTs) {
-                text = "POST-GAME! Spiel beendet. Auswertung läuft.";
-                timerBar.classList.remove('timer-alert');
-            } else {
-                text = "Spielrunde ist vollständig abgeschlossen.";
-                timerBar.classList.remove('timer-alert');
-            }
-            
-            timerBar.innerHTML = text;
-
-            // Sichere Phasen-Reload-Logik
-            let currentLogicalPhase = "inactive";
-            if (now >= (startTs - 30 * 60000) + 2000 && now < preStartTs + 2000) currentLogicalPhase = "roles_assigned";
-            if (now >= preStartTs + 2000 && now < startTs + 2000) currentLogicalPhase = "pre_game";
-            if (now >= startTs + 2000 && now <= endTs + 2000) {
-                currentLogicalPhase = "game_first_half";
-                if (enableSwap && midTs && now >= midTs + 2000) currentLogicalPhase = "game_second_half";
-            }
-            if (now > endTs + 2000 && now <= postEndTs + 2000) currentLogicalPhase = "post_game";
-            if (now > postEndTs + 2000) currentLogicalPhase = "finished";
-
-            if (lastKnownPhase !== null && lastKnownPhase !== currentLogicalPhase) {
-                if(!reloadedTrigger) { reloadedTrigger = true; window.location.reload(); }
-            }
-            lastKnownPhase = currentLogicalPhase;
-        }
-
-        setInterval(updateTimer, 1000); updateTimer();
-
-        function escapeHtml(str) {
-            if (str === null || str === undefined) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-
-        // --- LIVE TICKER & LEADERBOARD LOGIK ---
-        let actionLog = {{ action_log | tojson | safe if action_log else '[]' }};
-        
-        function renderTicker(logs) {
-            let tickerEvents = [];
-
-            logs.forEach(log => {
-                if (log.type === 'stop' || log.type === 'catch' || (log.type === 'system' && (log.desc.includes('HALBZEIT') || log.desc.includes('Rollen wurden zugewiesen')))) {
-                    const effTs = new Date(log.actual_timestamp || log.timestamp).getTime();
-                    tickerEvents.push({
-                        ts: effTs,
-                        text: log.desc,
-                        type: log.type,
-                        hasActual: Boolean(log.actual_timestamp)
-                    });
-                }
-            });
-            
-            if (startTs) {
-                const preStartTs = startTs - (5 * 60 * 1000);
-                const catchersStartTs = startTs + (5 * 60 * 1000);
-                const now = Date.now() + serverOffset;
-                
-                if (now >= preStartTs) {
-                    tickerEvents.push({ ts: preStartTs, text: "🏃 LÄUFER STARTEN! Die Läufer dürfen jetzt loslaufen.", type: "system", hasActual: false });
-                }
-                if (now >= catchersStartTs) {
-                    tickerEvents.push({ ts: catchersStartTs, text: "⚔️ FÄNGER STARTEN! Die Fänger dürfen jetzt die Verfolgung aufnehmen.", type: "system", hasActual: false });
-                }
-            }
-            
-            tickerEvents.sort((a, b) => b.ts - a.ts);
-            
-            const container = document.getElementById('ticker-content');
-            let html = '';
-
-            if (tickerEvents.length === 0) {
-                html = '<div style="text-align:center; color:#777; padding: 20px;">Noch keine Ereignisse im Spiel.</div>';
-            } else {
-                tickerEvents.forEach(ev => {
-                    const date = new Date(ev.ts);
-                    const timeStr = date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' Uhr';
-                    let textClass = ev.type === 'system' ? 'ticker-system' : '';
-                    let timeColor = ev.hasActual ? '#16a34a' : '#111';
-                    html += `<div class="ticker-entry"><span class="ticker-time" style="color: ${timeColor}; font-weight: bold;">[${timeStr}]</span> <span class="${textClass}">${escapeHtml(ev.text)}</span></div>`;
-                });
-            }
-            container.innerHTML = html;
-        }
-
-        function renderLeaderboard(leaderboardData) {
-            const table = document.getElementById('leaderboard-table');
-            let html = `<tr><th>Platz</th><th>Team</th><th>Punkte</th></tr>`;
-
-            if (leaderboardData.length === 0) {
-                html += `<tr><td colspan="3" style="text-align: center; color: #777;">Noch keine Teams im Spiel.</td></tr>`;
-            } else {
-                leaderboardData.forEach((entry, index) => {
-                    html += `<tr>
-                        <td><b>#${index + 1}</b></td>
-                        <td>${escapeHtml(entry.display_name)} <span class="role-badge role-${escapeHtml(entry.role)}">${escapeHtml(entry.role)}</span></td>
-                        <td class="score">${entry.score}</td>
-                    </tr>`;
-                });
-            }
-            table.innerHTML = html;
-        }
-        
-        renderTicker(actionLog);
-        
-        function fetchTicker() {
-            fetch('/api/ticker_data')
-                .then(res => res.json())
-                .then(data => {
-                    if (data.success) {
-                        actionLog = data.action_log;
-                        renderTicker(actionLog);
-                        renderLeaderboard(data.leaderboard);
-                    }
-                })
-                .catch(e => console.log("Ticker Update fehlgeschlagen", e));
-        }
-
-        setInterval(fetchTicker, 10000);
-
-        // --- TEAM / ADMIN LOGINS ---
-        function loginTeam() {
-            const teamId = document.getElementById('team-select').value;
-            const pin = document.getElementById('team-pin').value;
-
-            if (!teamId || !pin) return alert("Bitte wähle dein Team und gib den dazugehörigen PIN ein.");
-            
-            fetch('/api/login_team', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ team_id: teamId, pin: pin })
-            }).then(r => r.json()).then(data => {
-                if (data.success) { window.location.href = window.withAppPrefix('/team/' + data.slug); } else { alert(data.error); }
-            }).catch(() => alert("Netzwerkfehler!"));
-        }
-
-        function loginAdmin() {
-            const pass = document.getElementById('admin-pass').value;
-            if (!pass) return alert("Bitte Admin-Passwort eingeben.");
-
-            fetch('/api/login_admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pass })
-            }).then(r => r.json()).then(data => {
-                if (data.success) { window.location.href = window.withAppPrefix(data.redirect_url); } else { alert(data.error); }
-            }).catch(() => alert("Netzwerkfehler!"));
-        }
-    </script>
-</body>
-</html>
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/pages/index.js') }}"></script>
+{% endblock %}

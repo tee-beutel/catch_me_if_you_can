@@ -1,0 +1,448 @@
+{
+    "Arenberg, Falkenweg": {
+        "factor": 1.5,
+        "lat": 50.365486,
+        "lon": 7.651697
+    },
+    "Arzheim, In der Strenge": {
+        "factor": 1.5,
+        "lat": 50.35573,
+        "lon": 7.634252
+    },
+    "Asterstein, Lullo-Reinhardt-Platz": {
+        "factor": 2,
+        "lat": 50.356483,
+        "lon": 7.617363
+    },
+    "Asterstein, Seniorenzentrum": {
+        "alternative": {
+            "factor": 1,
+            "lat": 50.345135,
+            "lon": 7.622088,
+            "name": "Asterstein, Rottmannstraße"
+        },
+        "factor": 1,
+        "lat": 50.34756,
+        "lon": 7.621567
+    },
+    "Bassenheim, Kirche": {
+        "factor": 1,
+        "lat": 50.360004,
+        "lon": 7.460976
+    },
+    "Bendorf, Stadtpark": {
+        "factor": 1,
+        "lat": 50.42378,
+        "lon": 7.574559
+    },
+    "Bendorf, Weitersburger Weg": {
+        "factor": 1,
+        "lat": 50.412926,
+        "lon": 7.58585
+    },
+    "Block, Meerpfad": {
+        "factor": 1,
+        "lat": 50.43052,
+        "lon": 7.515449
+    },
+    "Bubenheim, Jakob-Hasslacher-Straße": {
+        "factor": 1,
+        "lat": 50.38014,
+        "lon": 7.563298
+    },
+    "Depot, Jungenstraße": {
+        "factor": 1,
+        "lat": 50.394524,
+        "lon": 7.53514
+    },
+    "Ehrenbreitstein, Festungsaufzug Bergstation": {
+        "factor": 2,
+        "lat": 50.363816,
+        "lon": 7.613981
+    },
+    "Engers, Bahnhof/Wasserturm": {
+        "factor": 1,
+        "lat": 50.427002,
+        "lon": 7.545525
+    },
+    "Feldkirchen, Fahr": {
+        "factor": 1.5,
+        "lat": 50.445522,
+        "lon": 7.419958
+    },
+    "Feldkirchen, Hüllenberg": {
+        "factor": 2,
+        "lat": 50.453644,
+        "lon": 7.409996
+    },
+    "Gewerbegebiet Distelfeld, Breslauer Straße/TÜV": {
+        "factor": 1,
+        "lat": 50.435981,
+        "lon": 7.4898
+    },
+    "Gladbach, Haus am Pilz": {
+        "factor": 2.5,
+        "lat": 50.47234,
+        "lon": 7.525097
+    },
+    "Gladbach, Kirche": {
+        "factor": 1,
+        "lat": 50.458107,
+        "lon": 7.519977
+    },
+    "Goldgrube, Overbergplatz": {
+        "factor": 1,
+        "lat": 50.35391,
+        "lon": 7.578996
+    },
+    "Güls, Bisholder": {
+        "factor": 2,
+        "lat": 50.33498,
+        "lon": 7.533811
+    },
+    "Heddesdorf, Teichweg": {
+        "factor": 1,
+        "lat": 50.4429,
+        "lon": 7.465
+    },
+    "Heddesdorfer Berg, Beverwijker Ring": {
+        "factor": 1,
+        "lat": 50.447884,
+        "lon": 7.476328
+    },
+    "Heimbach-Weis, Am Sayner Weg": {
+        "factor": 1.5,
+        "lat": 50.44324,
+        "lon": 7.553556
+    },
+    "Heimbach-Weis, Vierzigmorgen": {
+        "factor": 1,
+        "lat": 50.44673,
+        "lon": 7.528196
+    },
+    "Horchheim, Mendelssohn": {
+        "factor": 1,
+        "lat": 50.330383,
+        "lon": 7.597385
+    },
+    "Horchheimer Höhe, Im Baumgarten": {
+        "factor": 2,
+        "lat": 50.32713,
+        "lon": 7.609368
+    },
+    "Immendorf, Quellenweg": {
+        "factor": 1.5,
+        "lat": 50.37424,
+        "lon": 7.659368
+    },
+    "Innenstadt, Bahnhof Stadtmitte/Löhr-Center": {
+        "alternative": {
+            "factor": 0,
+            "lat": 50.358967,
+            "lon": 7.595714,
+            "name": "Innenstadt, Zentralplatz/Forum"
+        },
+        "factor": 0,
+        "lat": 50.35865,
+        "lon": 7.591402
+    },
+    "Innenstadt, Deutsches Eck/Seilbahn": {
+        "factor": 0.5,
+        "lat": 50.361996,
+        "lon": 7.60308
+    },
+    "Irlich, Brücke": {
+        "factor": 1,
+        "lat": 50.44166,
+        "lon": 7.445345
+    },
+    "Kaltenengers, Auf den Weiden": {
+        "factor": 1.5,
+        "lat": 50.41505,
+        "lon": 7.548355
+    },
+    "Karthause, Friedhofskapelle": {
+        "lat": 50.34916,
+        "lon": 7.574199,
+        "factor": 1,
+        "alternative": {
+            "name": "Karthause, Am Falkenhorst",
+            "lat": 50.344734,
+            "lon": 7.57949,
+            "factor": 1
+        }
+    },
+    "Karthause, Hochschule/Schulzentrum": {
+        "lat": 50.337734,
+        "lon": 7.569762,
+        "factor": 1,
+        "alternative": {
+            "name": "Karthause, Pionierhöhe",
+            "lat": 50.342342,
+            "lon": 7.576113,
+            "factor": 1
+        }
+    },
+    "Kesselheim, HWK-Campus": {
+        "factor": 2,
+        "lat": 50.38907,
+        "lon": 7.566815
+    },
+    "Kesselheim, Schule": {
+        "factor": 1,
+        "lat": 50.397507,
+        "lon": 7.583398
+    },
+    "Kettig, Lindenstraße": {
+        "factor": 2,
+        "lat": 50.390457,
+        "lon": 7.459242
+    },
+    "Kärlich, Raiffeisenplatz": {
+        "factor": 1,
+        "lat": 50.389896,
+        "lon": 7.486811
+    },
+    "Lützel, Balduinbrücke": {
+        "lat": 50.3665,
+        "lon": 7.593818,
+        "factor": 1,
+        "alternative": {
+            "name": "Lützel, Bahnhof/Schüllerplatz",
+            "lat": 50.3657,
+            "lon": 7.593217,
+            "factor": 1
+        }
+    },
+    "Lützel, Bodelschwinghstraße": {
+        "factor": 1,
+        "lat": 50.37165,
+        "lon": 7.5879254
+    },
+    "Mallendar, Gräverich": {
+        "factor": 1.5,
+        "lat": 50.39087,
+        "lon": 7.620822
+    },
+    "Mallendarer Berg, BFW": {
+        "factor": 1.5,
+        "lat": 50.38918,
+        "lon": 7.633506
+    },
+    "Metternich, Gewerbepark Metternich": {
+        "factor": 1,
+        "lat": 50.36958,
+        "lon": 7.549487
+    },
+    "Metternich, Universität": {
+        "lat": 50.3618,
+        "lon": 7.557203,
+        "factor": 1,
+        "alternative": {
+            "name": "Metternich, Uni/Winninger Straße",
+            "lat": 50.36082,
+            "lon": 7.559143,
+            "factor": 1
+        }
+    },
+    "Mittelweiden, DB-Museum": {
+        "alternative": {
+            "factor": 1,
+            "lat": 50.381046,
+            "lon": 7.587701,
+            "name": "Mittelweiden, Kesselheimer Weg"
+        },
+        "factor": 1,
+        "lat": 50.378414,
+        "lon": 7.59398
+    },
+    "Mülheim, Rotes Kreuz": {
+        "factor": 1,
+        "lat": 50.384033,
+        "lon": 7.529077
+    },
+    "Neuwied, Lessingweg": {
+        "factor": 1,
+        "lat": 50.42275,
+        "lon": 7.468719
+    },
+    "Neuwied, Moltkeplatz": {
+        "factor": 0.5,
+        "lat": 50.43087,
+        "lon": 7.466958
+    },
+    "Niederberg, Kaserne": {
+        "factor": 1,
+        "lat": 50.37301,
+        "lon": 7.632644
+    },
+    "Niederbieber, In der Schleth": {
+        "factor": 1,
+        "lat": 50.458004,
+        "lon": 7.468782
+    },
+    "Niederbieber, Schulzentrum": {
+        "factor": 1.5,
+        "lat": 50.466022,
+        "lon": 7.468378
+    },
+    "Niederwerth, Landrat-Jost-Straße": {
+        "factor": 1.5,
+        "lat": 50.396854,
+        "lon": 7.606664
+    },
+    "Oberbiber, Kirche": {
+        "factor": 1.5,
+        "lat": 50.47351,
+        "lon": 7.501552
+    },
+    "Oberwerth, EPG Arena/Stadion": {
+        "factor": 1,
+        "lat": 50.332447,
+        "lon": 7.585671
+    },
+    "Pfaffendorf, Kirche": {
+        "alternative": {
+            "factor": 1,
+            "lat": 50.34397,
+            "lon": 7.600807,
+            "name": "Pfaffendorf, Seizstraße"
+        },
+        "factor": 1,
+        "lat": 50.348705,
+        "lon": 7.605038
+    },
+    "Pfaffendorfer Höhe, Augusta-Kaserne": {
+        "factor": 1,
+        "lat": 50.341007,
+        "lon": 7.615207
+    },
+    "Raiffeisenring, Nelkengarten": {
+        "factor": 1,
+        "lat": 50.440727,
+        "lon": 7.480694
+    },
+    "Rauental, Verwaltungszentrum Mitte": {
+        "factor": 1,
+        "lat": 50.35816,
+        "lon": 7.568216
+    },
+    "Rübenach, Amazon": {
+        "factor": 1.5,
+        "lat": 50.349476,
+        "lon": 7.490126
+    },
+    "Rübenach, Im Rübenacher Gesetz": {
+        "factor": 1.5,
+        "lat": 50.374469,
+        "lon": 7.52748
+    },
+    "Sankt Sebastian, Mehrzweckhalle": {
+        "factor": 1,
+        "lat": 50.41133,
+        "lon": 7.564003
+    },
+    "Sayn, Sayner Hütte": {
+        "factor": 1.5,
+        "lat": 50.440174,
+        "lon": 7.5760098
+    },
+    "Segendorf, Preisbergstraße": {
+        "factor": 2,
+        "lat": 50.466026,
+        "lon": 7.458874
+    },
+    "Südliche Vorstadt, EVM/koveb": {
+        "lat": 50.340874,
+        "lon": 7.585428,
+        "factor": 1,
+        "alternative": {
+            "name": "Südliche Vorstadt, Schützenhof",
+            "lat": 50.341633,
+            "lon": 7.58647,
+            "factor": 1
+        }
+    },
+    "Südstadt, Markenbildchenweg": {
+        "factor": 0.5,
+        "lat": 50.349705,
+        "lon": 7.59584
+    },
+    "Torney, Friedhof Wennenberg": {
+        "factor": 1,
+        "lat": 50.45735,
+        "lon": 7.491923
+    },
+    "Urbar, Arenberger Straße": {
+        "factor": 1,
+        "lat": 50.38316,
+        "lon": 7.624047
+    },
+    "Urbar, In den Wiesen": {
+        "factor": 1,
+        "lat": 50.38272,
+        "lon": 7.620543
+    },
+    "Urmitz, Auf'm Bungert": {
+        "factor": 1,
+        "lat": 50.410909,
+        "lon": 7.512065
+    },
+    "Urmitz, Bahnhof Rheinbrücke": {
+        "factor": 1,
+        "lat": 50.417933,
+        "lon": 7.52821
+    },
+    "Urmitz-Bahnhof, Landstraße": {
+        "factor": 1,
+        "lat": 50.39987,
+        "lon": 7.510895
+    },
+    "Vallendar, Bahnhof": {
+        "factor": 1,
+        "lat": 50.399662,
+        "lon": 7.610554
+    },
+    "Wallersheim, Messeplatz": {
+        "factor": 1,
+        "lat": 50.38272,
+        "lon": 7.604194
+    },
+    "Weitersburg, Humboldtstraße": {
+        "factor": 1.5,
+        "lat": 50.406773,
+        "lon": 7.600924
+    },
+    "Weißenthurm, Friedhof": {
+        "factor": 1.5,
+        "lat": 50.40873,
+        "lon": 7.461038
+    },
+    "Weißenthurm, Rathaus/Raiffeisenbrücke": {
+        "factor": 1,
+        "lat": 50.418507,
+        "lon": 7.451364
+    },
+    "Moselweiß, Gülser Brücke": {
+        "lat": 50.34583,
+        "lon": 7.554966,
+        "factor": 1,
+        "alternative": {
+            "name": "Moselweiß, Bahnhof",
+            "lat": 50.349617,
+            "lon": 7.560844,
+            "factor": 1
+        }
+    },
+    "Rauental, Saarplatz": {
+        "lat": 50.361023,
+        "lon": 7.588042,
+        "factor": 0.5,
+        "alternative": {
+            "name": "Rauental, Moselbad/K.-Tesche-Str.",
+            "lat": 50.364595,
+            "lon": 7.574534,
+            "factor": 1
+        }
+    }
+}

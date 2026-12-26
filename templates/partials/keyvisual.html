@@ -1,0 +1,18 @@
+<section class="vcd-hero">
+    <div class="vcd-hero-inner">
+        <div>
+            <div class="vcd-keyvisual" aria-label="Catch Me if you can">
+                <div class="vcd-kv-bar-top">Catch Me</div>
+                <div class="vcd-kv-bar-bottom">if you can</div>
+            </div>
+            <p style="margin:18px 0 0 0;font-weight:700;color:var(--vcd-petrol-10);">
+                {{ branding.organization_name }} — ÖPNV-Verfolgungsspiel
+            </p>
+        </div>
+        {% if branding.logo_hero %}
+        <div class="vcd-logo-box vcd-logo-box--hero">
+            <img src="{{ url_for('static', filename=branding.logo_hero) }}" alt="{{ branding.organization_name }}">
+        </div>
+        {% endif %}
+    </div>
+</section>

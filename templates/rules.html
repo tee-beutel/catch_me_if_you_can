@@ -1,289 +1,70 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Spielregeln - Catch Me</title>
-    <!-- VCD Hausschriften laden -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@700&family=Roboto+Slab:wght@400;700&family=Roboto:wght@400;700;900&display=swap" rel="stylesheet">
-    <style>
-        body { 
-            font-family: 'Roboto', Arial, sans-serif; 
-            background-color: #f4f7f6; 
-            color: #333; 
-            margin: 0; 
-            padding: 20px; 
-            display: flex; 
-            flex-direction: column; 
-            align-items: center; 
-        }
-        .container { max-width: 800px; width: 100%; }
-        
-        .header-section { 
-            display: flex; 
-            justify-content: space-between; 
-            align-items: flex-start; 
-            margin-bottom: 30px; 
-            padding-bottom: 15px; 
-            border-bottom: 2px solid #049EAB; 
-        }
-        .header-section img { height: 60px; max-width: 100%; }
-        
-        /* VCD Keyvisual CSS */
-        .keyvisual { 
-            display: inline-flex; 
-            flex-direction: column; 
-            align-items: flex-start; 
-            margin-bottom: 10px; 
-            margin-top: 10px;
-        }
-        .kv-top { 
-            background-color: #AEC905; 
-            color: #333; 
-            font-family: 'Roboto Condensed', sans-serif; 
-            font-weight: 700; 
-            font-size: 2.2em; 
-            padding: 8px 18px; 
-            text-transform: uppercase; 
-        }
-        .kv-bottom { 
-            background-color: #fff; 
-            color: #333; 
-            font-family: 'Roboto Slab', serif; 
-            font-size: 1.5em; 
-            padding: 8px 18px; 
-            position: relative; 
-            display: inline-block; 
-            box-shadow: 0 4px 10px rgba(0,0,0,0.05); 
-            margin-left: 10px; 
-            margin-top: -5px; 
-        }
-        .kv-triangle { 
-            content: ''; 
-            position: absolute; 
-            bottom: -15px; 
-            right: 30px; 
-            border-width: 15px 15px 0 0; 
-            border-style: solid; 
-            border-color: #fff transparent transparent transparent; 
-        }
+{% extends "base.html" %}
 
-        .box { 
-            background: white; 
-            padding: 30px; 
-            border: 1px solid #ddd; 
-            margin-bottom: 30px; 
-            box-shadow: 0 4px 10px rgba(0,0,0,0.05); 
-            line-height: 1.6; 
-        }
-        h1, h2, h3, h4 { font-family: 'Roboto Slab', serif; font-weight: 700; color: #049EAB; margin-top: 0; }
-        h2 { border-bottom: 2px solid #049EAB; padding-bottom: 8px; margin-bottom: 20px; margin-top: 25px;}
-        h3 { color: #333; border-bottom: 1px solid #eee; padding-bottom: 5px; margin-top: 25px; }
-        
-        p { margin-bottom: 15px; }
-        ul { margin-bottom: 15px; padding-left: 20px; }
-        li { margin-bottom: 10px; }
-        
-        .step-list { counter-reset: steps; list-style-type: none; padding-left: 0; }
-        .step-list li { position: relative; padding-left: 40px; margin-bottom: 15px; }
-        .step-list li::before { 
-            counter-increment: steps; 
-            content: counter(steps); 
-            position: absolute; 
-            left: 0; 
-            top: -2px; 
-            background: #049EAB; 
-            color: white; 
-            width: 28px; 
-            height: 28px; 
-            border-radius: 50%; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-            font-weight: bold; 
-            font-family: 'Roboto', sans-serif;
-        }
+{% block title %}Spielanleitung & Datenschutz — {{ branding.organization_name }}{% endblock %}
 
-        .highlight { 
-            background-color: #e6f7f8; 
-            padding: 15px 20px; 
-            border-left: 4px solid #049EAB; 
-            margin-bottom: 20px; 
-        }
-        .warning { 
-            background-color: #fdf0e6; 
-            padding: 15px 20px; 
-            border-left: 4px solid #EB6502; 
-            margin-bottom: 20px; 
-        }
+{% block body %}
+{% include "partials/keyvisual.html" %}
 
-        .btn { 
-            display: inline-block; 
-            padding: 12px 24px; 
-            border: none; 
-            cursor: pointer; 
-            font-family: 'Roboto', sans-serif; 
-            font-weight: 900; 
-            color: white; 
-            text-transform: uppercase; 
-            text-decoration: none; 
-            font-size: 1em; 
-            letter-spacing: 0.5px; 
-            transition: background-color 0.2s ease; 
-            box-sizing: border-box; 
-            text-align: center; 
-        }
-        .btn-petrol { background-color: #049EAB; }
-        .btn-petrol:hover { background-color: #038c98; }
-
-        @media (max-width: 768px) {
-            .header-section { flex-direction: column; align-items: center; gap: 20px; }
-            .kv-top { font-size: 1.8em; }
-            .kv-bottom { font-size: 1.2em; }
-            .box { padding: 20px; }
-        }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <div class="header-section">
-            <div>
-                <!-- VCD Keyvisual -->
-                <div class="keyvisual">
-                    <div class="kv-top">Catch me</div>
-                    <div class="kv-bottom">if you can<div class="kv-triangle"></div></div>
-                </div>
-            </div>
-            <img src="/static/VCD-Logo_UZ-unten_RGB_NI01.png" alt="VCD Logo">
-        </div>
-
-        <div class="box">
-            <h2>Zusammenfassung</h2>
-            <p>Das Spielprinzip ist simpel: Ein Team läuft weg, die anderen fangen. Das Ganze findet im gesamten Stadtgebiet statt, wobei alle öffentlichen Verkehrsmittel genutzt werden dürfen. Für Absprachen und Fotos nutzen wir eine gemeinsame Chatgruppe. Den aktuellen Spielstatus, Haltestellen und den Punktestand findet ihr in der Catch Me Web-App, das Live-Tracking eurer Standorte läuft über die GPS-App Traccar.</p>
-
-            <h2>1. Die Catch Me Web-App</h2>
-            <p>Über die Web-App läuft die gesamte Organisation während des Spiels. Loggt euch dafür auf der Startseite mit eurem Teamnamen und eurer Team-PIN ein. Im Dashboard findet ihr folgende Infos:</p>
-            <ul>
-                <li><b>Rolle:</b> Ganz oben steht, ob ihr aktuell LÄUFER oder FÄNGER seid. Eure anfängliche Rolle wird 30 Minuten vor Spielbeginn zugewiesen. 
-                {% if config.enable_mid_game_swap %}
-                    <b>Wichtig:</b> Zur Halbzeit tauschen die Rollen. Bei einer ungeraden Teamanzahl wird beim Rollentausch exakt gespiegelt, sodass Rollen, die in der ersten Hälfte in der Überzahl waren, in der zweiten Hälfte in der Unterzahl sind und umgekehrt.
-                    {% if config.shuffle_stops_on_swap %}
-                        <b>Zusätzlich werden beim Rollentausch die zu erreichenden Haltestellen auf der Karte einmal komplett neu ausgewürfelt!</b>
-                    {% endif %}
-                {% else %}
-                    Ihr behaltet eure zugewiesene Rolle das gesamte Spiel über.
-                {% endif %}
-                </li>
-                <li><b>Timer:</b> Zeigt an, wann es losgeht, wie viel Zeit noch bleibt und wann das Spiel vorbei ist.</li>
-                <li><b>Live-Rangliste & Log:</b> Hier seht ihr den aktuellen Punktestand, wer gerade wen gefangen hat und welche Stationen erfolgreich abgehakt wurden.</li>
-                <li><b>Karte (nur für Läufer sichtbar):</b> Zeigt alle aktiven Haltestellen im Spielgebiet an. Die Karte wird kurz vor Spielbeginn freigeschaltet.</li>
-            </ul>
-
-            <h2>2. Live-Tracking über Traccar</h2>
-            <div class="highlight">
-                <b>Was ist Traccar?</b> Traccar ist eine ressourcenschonende GPS-Tracking-App, die euren aktuellen Standort im Hintergrund an das Spiel übermittelt. So weiß das System, wo ihr seid, und Fänger können die Läufer aufspüren.
-            </div>
-            <p>Damit ihr am Spiel teilnehmen könnt, müsst ihr Traccar auf einem Smartphone eures Teams einrichten:</p>
-            <ol class="step-list">
-                <li>Ladet euch die kostenlose App <b>Traccar Client</b> für iOS oder Android herunter.</li>
-                <li>Loggt euch in die <b>Catch Me Web-App</b> (Team-Dashboard) ein. Scrollt nach unten zum Bereich „Traccar GPS-Setup“.</li>
-                <li>Klickt dort auf den grünen Button zur <b>automatischen Einrichtung</b>. Dadurch werden Server-URL und eure eindeutige Team-ID direkt in die Traccar-App übernommen.</li>
-                <li><b>Ganz wichtig:</b> Geht in die Einstellungen eures Smartphones und setzt die Standortberechtigung für Traccar zwingend auf <b>„Immer“</b> (bzw. „Immer zulassen“). Macht ihr das nicht, bricht das GPS ab, sobald ihr den Bildschirm ausschaltet!</li>
-                <li>Schaltet das Tracking in der App über den Hauptschalter ein. Dieser bleibt das gesamte Spiel über an.</li>
-            </ol>
-
-            <h2>3. Haltestellen ansteuern & Punkte sammeln</h2>
-            <p>Als Läufer sammelt ihr Punkte, indem ihr zufällige Haltestellen ansteuert. Die jeweils aktiven Ziele werden euch auf der Karte im Dashboard angezeigt. Sobald eine Station erledigt ist, wirft das System direkt die nächste aus (eine Haltestelle wird nie doppelt hintereinander gezogen).</p>
-            
-            {% if config.auto_approve_stops %}
-            <p>Es gibt zwei Möglichkeiten, wie euch eine Haltestelle gutgeschrieben wird:</p>
-            <ol class="step-list">
-                <li><b>Weg A: Automatischer GPS-Check (Bevorzugt)</b><br>
-                Fahrt oder geht zur aktiven Haltestelle. Meldet die Haltestelle im Dashboard (über das Dropdown-Menü oder Klick auf die Karte). Das System prüft nun automatisch eure Traccar-GPS-Daten der letzten 5 Minuten. Wenn ihr euch innerhalb des definierten Radius <b>(aktuell eingestellter Radius: {{ config.stop_radius_meters }} Meter)</b> befunden habt, wird die Haltestelle sofort vom System akzeptiert und ihr erhaltet die Punkte.<br><i>Tipp: Falls das GPS leicht verzögert ist, wartet das System nach dem Klick automatisch noch 1 Minute auf passende Koordinaten.</i></li>
-                
-                <li><b>Weg B: Manueller Fotobeweis (Fallback bei GPS-Problemen)</b><br>
-                Sollte die GPS-Automatik fehlschlagen, müsst ihr einen Fotobeweis erbringen. Macht ein Teambild vor dem Haltestellenschild (oder fotografiert den Monitor im Fahrzeug, auf dem der Name der Station zu sehen ist) und schickt dieses in die <b>Chatgruppe</b>. Wenn die automatische GPS-Nachprüfung nach einer Minute ohne Treffer abläuft, wird eure Anfrage automatisch an den Spielleiter weitergeleitet, der sie nach Sichtung eures Fotos in der Chatgruppe manuell freigibt.<br>
-                <i>Frist: Das Beweisfoto muss spätestens 30 Sekunden nach einem Rollenwechsel oder nach Spielende in der Chatgruppe sein, sonst verfällt der Punkt.</i></li>
-            </ol>
-            {% else %}
-            <p>So läuft der Nachweis ab:</p>
-            <ol class="step-list">
-                <li>Fahrt oder geht zu einer der aktiven Haltestellen auf eurer Karte.</li>
-                <li><b>Das Foto:</b> Macht ein Teambild vor dem Haltestellenschild. Falls ihr im Bus oder in der Bahn sitzt und ohne Auszusteigen durchfahrt, fotografiert einfach den Monitor im Fahrzeug, auf dem der Name der Station zu sehen ist.</li>
-                <li>Schickt das Foto direkt in die <b>Chatgruppe</b>.</li>
-                <li><b>Punkte eintragen:</b> Wählt die Station im Dropdown-Menü der Web-App aus oder klickt sie direkt auf der Karte an. Der Admin gleicht das mit dem Foto in der Chatgruppe ab und gibt die Punkte manuell frei.</li>
-                <li><i>Frist: Das Beweisfoto muss spätestens 30 Sekunden nach einem Rollenwechsel oder nach Spielende in der Chatgruppe sein, sonst verfällt der Punkt. Wenn ihr es nicht mehr in die Website eingetragen habt, kann der Spielleiter die Punkte nachtragen.</i></li>
-            </ol>
-            {% endif %}
-
-            <h2>4. Spielablauf & Fangen</h2>
-            <p>Los geht es am Platz der deutschen Einheit. Die Läufer starten mit 10 Minuten Vorsprung. Um ein Team zu fangen, reicht es, wenn ein Mitglied des Läuferteams von einem Fänger berührt wird.</p>
-            
-            <div class="warning">
-                <b>Catch eintragen:</b> Jeder Fang muss im Dashboard gemeldet werden. Nutzt dazu das Dropdown „Team gefangen?“ (als Fänger) oder „Gefangen worden?“ (als Läufer). Die Punkte werden gutgeschrieben, sobald die Gegenseite den Fang in ihrer App bestätigt hat.
-            </div>
-            
-            <ul>
-                <li>Nach dem Fang dürfen die Läufer sofort weiterfahren.</li>
-                <li>Das Fängerteam darf den Läufern nicht direkt in dasselbe Fahrzeug folgen, sondern muss mindestens 5 Minuten warten, bevor es weitergeht.</li>
-                <li>Ein Team kann am selben Ort erst dann wieder gefangen werden, wenn es zwischendurch ein anderes Verkehrsmittel genutzt hat.</li>
-                <li>Ausnahme bei dünnem Takt: Findet ein Fang in einem Verkehrsmittel statt, das nur alle 30 Minuten fährt, werden beide Teams zusammen bis zum nächsten Knotenpunkt fahren. Die 5-Minuten-Sperre für die Fänger beginnt dann erst dort, damit niemand am Streckenrand strandet.</li>
-            </ul>
-
-            <h2>5. Spielfeld & erlaubte Verkehrsmittel</h2>
-            <p>Das Spielgebiet umfasst das gesamte Stadtgebiet Braunschweig (außer Harxbüttel), Wolfenbüttel und Weddel. Die Buslinie 740 zwischen Weddel und Wolfenbüttel darf genutzt werden, allerdings ist auf freier Strecke kein Ein- oder Ausstieg erlaubt.</p>
-            <ul>
-                <li>Erlaubt sind Busse, Straßenbahnen, der Regionalverkehr sowie <b>Nextbikes</b> (letztere für maximal 30 Minuten pro Spielrunde).
-                <br><b>Wichtig:</b> Bei Verdacht, dass ihr Nextbike länger als die erlaubten 30 Minuten insgesamt genutzt habt, kann der Spielleiter ein Foto eurer Buchungshistorie aus der Nextbike-App anfordern. Könnt ihr dies nicht vorlegen oder habt die Zeit überschritten, drohen Strafpunkte!</li>
-                <li>Ihr müsst euch so bewegen, dass innerhalb eines 15-minütigen Gehradius immer mindestens eine Haltestelle liegt, die mindestens alle 30 Minuten angefahren wird.</li>
-                <li>Verlasst ihr diesen Bereich für länger als 10 Minuten, müsst ihr direkt zu einem vom Spielleiter festgelegten Knotenpunkt. Von dort dürft ihr erst weiter, wenn ihr von zwei unterschiedlichen Fängerteams gefangen wurdet.</li>
-                <li>Taktisches Aufteilen ist nicht erlaubt – die Teams müssen immer komplett zusammenbleiben.</li>
-            </ul>
-
-            <h2>6. Spielende und Abrechnung</h2>
-            <p>Sobald der Timer abgelaufen ist, schaltet die Web-App auf „POST-GAME“ und das Spiel ist vorbei. Ab diesem Moment ist kein Fangen mehr erlaubt. Alle Teams machen sich auf den Weg zum Rathaus. Für eventuelle manuelle Nachträge bleibt die App noch einige Minuten offen.</p>
-            
-            <div class="highlight" style="border-left-color: #AEC905;">
-                <b>Punkteverteilung gemäß aktueller Servereinstellungen:</b><br><br>
-                <b>Läufer:</b> +{{ config.points_stop_reached }} Punkte pro erreichte Haltestelle und {{ config.points_was_caught }} Punkte, wenn ihr gefangen wurdet.<br><br>
-                <b>Fänger:</b> +{{ config.points_caught_team }} Punkte für jeden erfolgreichen Fang.
-            </div>
-            
-            <p>Wer am Ende die meisten Punkte hat, gewinnt das Spiel.</p>
-
-            <h2>7. Fänger Powerup-Shop &amp; „Catch the Admin“</h2>
-            <p>Während des laufenden Spiels sammeln aktive <b>Fänger-Teams</b> automatisch jede volle Minute <b>Tokens</b> (standardmäßig 1 Token pro Minute ab Spielstart). Ungenutzte Tokens bleiben beim Halbzeit-Rollentausch erhalten.</p>
-            <ul>
-                <li><b>Powerup-Shop:</b> Fänger können im Dashboard verschiedene taktische Powerups kaufen (z. B. Haltestellen-Radar, Eigene Haltestelle als Fänger-Mission, Zwangsausstieg, Plattfuß für Nextbikes, Telemetrie-Scan, Fänger-Allianz, Bonus-Sabotage, Haltestellen-Veto, Baustelle oder Kopfgeld).</li>
-                <li><b>Kopfgeld (Risiko-Wette):</b> Das gejagte Läufer-Team wird sofort vorgewarnt. Die 15-minütige Wertung startet erst 5 Minuten nach dem Kauf – ein Fang vor Ablauf dieser 5 Minuten bringt keine Extrapunkte.</li>
-                <li><b>Catch the Admin:</b> Wenn vom Spielleiter aktiviert, könnt ihr mit frei wählbaren Tokens (1 Token = 1 Minute Sichtbarkeit, einmalig pro Spiel) den Live-Standort des Admins aufdecken und bei einem Fang Extrapunkte gewinnen. <i>Regel: Der Admin darf nicht explizit ausweichen, darf sich aber wie zuvor geplant weiterbewegen.</i></li>
-            </ul>
-
-            <h2>8. Browser-Benachrichtigungen &amp; Nextbike-Layer</h2>
-            <ul>
-                <li><b>Web Push Benachrichtigungen:</b> Im Team-Dashboard könnt ihr Browser-Benachrichtigungen aktivieren und individuell filtern (z. B. für Powerup-Alarme, Fänge oder erreichte Haltestellen). Auf iPhones/iPads muss die Seite dafür zuerst über <i>Teilen ➔ Zum Home-Bildschirm</i> gespeichert werden.</li>
-                <li><b>Nextbike Live-Karte:</b> Sofern aktiviert, könnt ihr oben links auf der Karte den Layer <b>🚲 Nextbike</b> einblenden, um verfügbare Fahrräder und Stationen mit freien Bügeln live zu sehen.</li>
-            </ul>
-        </div>
-
-        <div class="box">
-            <h2>Datenschutzerklärung</h2>
-            <p>Für die Teilnahme am Spiel gelten die folgenden Datenschutzhinweise. Wir legen großen Wert auf den Schutz deiner Daten:</p>
-            <ul>
-                <li><b>Zweck und Speicherung:</b> Alle erhobenen persönlichen Daten werden ausschließlich zur Durchführung und Organisation des Spiels benötigt. Die Speicherung der Daten der Web-App erfolgt auf den Servern der Academic Cloud und der TU Braunschweig. Rechtsgrundlage hierfür ist die Einwilligung der Teilnehmenden (Art. 6 Abs. 1 lit. a DSGVO).</li>
-                <li><b>Löschung der Daten:</b> Deine persönlichen Daten werden nach Ende des Spiels auf Anfrage vollständig gelöscht.</li>
-                <li><b>Deine Rechte:</b> Du hast das Recht auf Auskunft, Berichtigung, Löschung oder Einschränkung der Verarbeitung deiner Daten sowie ein Beschwerderecht bei einer zuständigen Aufsichtsbehörde.</li>
-                <li><b>Drittanbieter (Chatgruppe & Traccar):</b> Die Kommunikation und der Foto-Austausch während des Spiels läuft über eine gemeinsame Chatgruppe, das Live-Tracking über die App Traccar. Bitte beachte, dass dabei deine entsprechenden Profilinformationen (z. B. Name, Profilbild) und fortlaufend deine Standortdaten (GPS) mit dem Spielserver und der Spielgruppe geteilt werden. Es gelten zusätzlich die Datenschutzbestimmungen der jeweiligen Anbieter.</li>
-                <li><b>Chatgruppe:</b> Die Gruppe bleibt nach Beendigung des Spiels bestehen, falls du in einer künftigen Runde erneut mitspielen möchtest. Du kannst die Gruppe selbstverständlich jederzeit selbstständig verlassen.</li>
-            </ul>
-            <p><i>Verantwortlicher für die Datenverarbeitung im Rahmen des Spiels:<br>Tim Beutling, VCD Kreisverband Braunschweig<br>E-Mail: <a href="mailto:tim.beutling@vcd-bs.de" style="color: #049EAB; text-decoration: none;">tim.beutling@vcd-bs.de</a></i></p>
-        </div>
-
-        <div style="text-align: center; margin-bottom: 40px;">
-            <a href="/" class="btn btn-petrol">Zurück zur Startseite</a>
-        </div>
+<main class="vcd-container">
+    <div class="vcd-card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <a class="vcd-btn vcd-btn--sm" href="{{ url_for('public.index') }}">← Zurück zur Startseite</a>
+        <a class="vcd-btn vcd-btn--sm vcd-btn--outline" href="#ziel">Spielziel</a>
+        <a class="vcd-btn vcd-btn--sm vcd-btn--outline" href="#punkte">Punkte & Haltestellen</a>
+        <a class="vcd-btn vcd-btn--sm vcd-btn--outline" href="#powerups">Powerup-Shop</a>
+        <a class="vcd-btn vcd-btn--sm vcd-btn--outline" href="#datenschutz">Datenschutz</a>
     </div>
-</body>
-</html>
+
+    <section id="ziel" class="vcd-card">
+        <h1>Spielanleitung: Catch Me If You Can</h1>
+        <div class="vcd-infobox">
+            Dieses ÖPNV-Verfolgungsspiel wird vom <strong>{{ branding.organization_name }}</strong> organisiert.
+        </div>
+        <ul class="vcd-arrow-list">
+            <li><strong>Läufer-Teams</strong> fahren mit Bus und Bahn zu den aktiv ausgelosten Ziel-Haltestellen.</li>
+            <li><strong>Fänger-Teams</strong> versuchen, die Läufer zu stellen und können dafür taktische Powerups über Tokens kaufen.</li>
+            <li><strong>Halbzeit:</strong> {% if game_cfg.halftime_swap %}In der Mitte der Spielzeit tauschen alle Teams automatisch ihre Rollen!{% else %}Kein automatischer Rollentausch aktiv.{% endif %}</li>
+        </ul>
+    </section>
+
+    <section id="punkte" class="vcd-card">
+        <h2>Punktesystem & GPS-Verifikation</h2>
+        <ul class="vcd-arrow-list">
+            <li><strong>Haltestelle erreicht:</strong> {{ game_cfg.base_stop_points }} Basispunkte × Haltestellen-Faktor (bei GPS-Nachweis innerhalb von {{ game_cfg.stop_radius_meters }} m sofortige Gutschrift).</li>
+            <li><strong>Bonushaltestellen:</strong> {{ game_cfg.num_bonus_stops }} aktive Bonushaltestelle(n) mit +{{ game_cfg.bonus_stop_points }} Extrapunkten.</li>
+            <li><strong>Fang:</strong> +{{ game_cfg.catch_hunter_points }} Punkte für das Fänger-Team, {{ game_cfg.catch_prey_penalty }} Punkte für das gefangene Läufer-Team (beidseitige Bestätigung erforderlich).</li>
+            {% if notif_cfg.nextbike_cities %}
+            <li><strong>Nextbike-Integration:</strong> Leihräder können im Rahmen der konfigurierten Städte auf der Karte eingeblendet werden.</li>
+            {% endif %}
+        </ul>
+    </section>
+
+    <section id="powerups" class="vcd-card">
+        <h2>Fänger Powerup-Shop</h2>
+        <p>Fänger erhalten während des Spiels alle <strong>{{ pu_cfg.token_interval_sec }} Sekunden</strong> 1 Token (Startguthaben: {{ pu_cfg.starting_tokens }} Tokens, Endspiel-Sperre: letzte {{ pu_cfg.endgame_lock_min }} Min.).</p>
+        <table class="vcd-table">
+            <thead><tr><th>Powerup</th><th>Beschreibung</th><th>Kosten</th></tr></thead>
+            <tbody>
+                {% for key, meta in powerup_catalog.items() %}
+                {% set item = pu_cfg['items'].get(key, meta['default']) %}
+                {% if item.enabled %}
+                <tr>
+                    <td><strong>{{ meta.name }}</strong></td>
+                    <td>{{ meta.short_desc }}</td>
+                    <td>{{ item.cost }} Tokens</td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+    <section id="datenschutz" class="vcd-card">
+        <h2>Datenschutz & Kontakt</h2>
+        <ul class="vcd-arrow-list">
+            <li><strong>Veranstalter:</strong> {{ branding.organization_name }}</li>
+            <li><strong>Ansprechperson:</strong> {{ branding.contact_name }}{% if branding.contact_email %} (<a href="mailto:{{ branding.contact_email }}">{{ branding.contact_email }}</a>){% endif %}</li>
+            <li><strong>GPS-Daten:</strong> Standortdaten der Teams werden ausschließlich während des Spiels zur Verifikation, Sicherheit (Geofencing) und für das Replay gespeichert.</li>
+        </ul>
+    </section>
+</main>
+{% endblock %}

@@ -1,0 +1,296 @@
+/* App Shell, VCD Header, Keyvisual, Timer Bar, Grids, Accordions */
+.vcd-dot-bg {
+    background-color: var(--vcd-white);
+    background-image: radial-gradient(var(--vcd-petrol-20) 1px, transparent 1px);
+    background-size: 16px 16px;
+}
+
+.vcd-container {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: var(--sp-4);
+}
+
+/* Header with top-right VCD Logo + white protection frame */
+.vcd-header {
+    background: var(--vcd-petrol);
+    color: var(--vcd-white);
+    border-bottom: 4px solid var(--vcd-green);
+}
+
+.vcd-header-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: var(--sp-3) var(--sp-4);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-4);
+}
+
+.vcd-header-brand {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.vcd-header-title {
+    font-family: var(--font-slab);
+    font-weight: 700;
+    font-size: 1.25rem;
+    color: var(--vcd-white);
+    margin: 0;
+}
+
+.vcd-header-sub {
+    font-size: 0.85rem;
+    color: var(--vcd-petrol-10);
+}
+
+.vcd-header-nav {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
+}
+
+.vcd-header-nav a {
+    color: var(--vcd-white);
+    font-weight: 900;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 6px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(0, 0, 0, 0.12);
+}
+
+.vcd-header-nav a:hover {
+    background: var(--vcd-white);
+    color: var(--vcd-dark-petrol);
+    text-decoration: none;
+}
+
+.vcd-logo-box {
+    background: var(--vcd-white);
+    padding: 8px 12px;
+    border: 2px solid var(--vcd-white);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.vcd-logo-box img {
+    height: 36px;
+    width: auto;
+    display: block;
+}
+
+.vcd-logo-box--hero img {
+    height: 56px;
+}
+
+/* VCD Keyvisual: two offset bars + triangle tip */
+.vcd-hero {
+    background: var(--vcd-petrol);
+    color: var(--vcd-white);
+    padding: var(--sp-5) 0 var(--sp-6) 0;
+    border-bottom: 4px solid var(--vcd-dark-petrol);
+}
+
+.vcd-hero-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0 var(--sp-4);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--sp-4);
+    flex-wrap: wrap;
+}
+
+.vcd-keyvisual {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.vcd-kv-bar-top {
+    background: var(--vcd-green);
+    color: var(--vcd-text);
+    font-family: var(--font-condensed);
+    font-weight: 700;
+    font-size: clamp(2rem, 5vw, 3.4rem);
+    line-height: 1;
+    text-transform: uppercase;
+    padding: 10px 26px 10px 18px;
+    letter-spacing: 0.02em;
+}
+
+.vcd-kv-bar-bottom {
+    position: relative;
+    background: var(--vcd-white);
+    color: var(--vcd-dark-petrol);
+    font-family: var(--font-slab);
+    font-weight: 400;
+    font-size: clamp(1.1rem, 2.5vw, 1.55rem);
+    padding: 8px 28px 8px 18px;
+    margin-left: 24px;
+}
+
+.vcd-kv-bar-bottom::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: -14px;
+    width: 0;
+    height: 0;
+    border-top: 14px solid var(--vcd-white);
+    border-left: 18px solid transparent;
+}
+
+/* Timer Bar */
+.vcd-timer-bar {
+    background: var(--vcd-dark-petrol);
+    color: var(--vcd-white);
+    border-bottom: 2px solid var(--vcd-border);
+}
+
+.vcd-timer-bar--game {
+    background: var(--vcd-orange);
+    border-bottom-color: #b84e00;
+}
+
+.vcd-timer-bar--pre_game {
+    background: var(--vcd-petrol);
+}
+
+.vcd-timer-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: var(--sp-2) var(--sp-4);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    flex-wrap: wrap;
+    font-weight: 700;
+}
+
+.vcd-timer-clock {
+    font-family: var(--font-condensed);
+    font-size: 1.25rem;
+    letter-spacing: 0.04em;
+}
+
+/* Grid helpers */
+.vcd-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--sp-4);
+}
+
+@media (max-width: 860px) {
+    .vcd-grid-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Tabs */
+.vcd-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    border-bottom: 3px solid var(--vcd-petrol);
+    margin-bottom: var(--sp-4);
+}
+
+.vcd-tab-btn {
+    appearance: none;
+    background: var(--vcd-petrol-10);
+    color: var(--vcd-dark-petrol);
+    border: 1px solid var(--vcd-border);
+    border-bottom: none;
+    padding: 10px 16px;
+    font-family: var(--font-sans);
+    font-weight: 900;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+}
+
+.vcd-tab-btn.is-active {
+    background: var(--vcd-petrol);
+    color: var(--vcd-white);
+    border-color: var(--vcd-petrol);
+}
+
+.vcd-tab-panel {
+    display: none;
+}
+
+.vcd-tab-panel.is-active {
+    display: block;
+}
+
+/* VCD Accordion (Collapsible UI Component) */
+.vcd-accordion {
+    border: 1px solid var(--vcd-border);
+    background: var(--vcd-white);
+    margin-bottom: var(--sp-3);
+}
+
+.vcd-accordion > summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 11px 14px;
+    background: var(--vcd-petrol-05);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    font-weight: 700;
+    user-select: none;
+}
+
+.vcd-accordion > summary::-webkit-details-marker {
+    display: none;
+}
+
+.vcd-accordion > summary:hover {
+    background: var(--vcd-petrol-10);
+}
+
+.vcd-accordion-title {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+}
+
+.vcd-accordion-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    font-size: 0.85rem;
+    font-weight: 400;
+    color: var(--vcd-text-muted);
+}
+
+.vcd-accordion-chevron {
+    font-family: monospace;
+    font-weight: 900;
+    font-size: 1rem;
+    color: var(--vcd-petrol);
+    transition: transform 0.15s ease;
+}
+
+.vcd-accordion[open] > summary .vcd-accordion-chevron {
+    transform: rotate(90deg);
+}
+
+.vcd-accordion-body {
+    padding: var(--sp-3) var(--sp-4);
+    border-top: 1px solid var(--vcd-border);
+}

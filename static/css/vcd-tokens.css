@@ -1,0 +1,98 @@
+/* VCD Corporate Design System Tokens — Strict 0px sharp edges */
+:root {
+    /* Primary Petrol & Tints */
+    --vcd-petrol: #049EAB;
+    --vcd-petrol-90: #1DA8B3;
+    --vcd-petrol-50: #81CED5;
+    --vcd-petrol-20: #CDECEE;
+    --vcd-petrol-10: #E6F5F7;
+    --vcd-petrol-05: #F2FAFB;
+
+    /* Primary Green & Tints */
+    --vcd-green: #AEC905;
+    --vcd-green-90: #B6CE1E;
+    --vcd-green-50: #D6E482;
+    --vcd-green-20: #EFF4CD;
+    --vcd-green-10: #F7FAE6;
+    --vcd-green-05: #FBFDF2;
+
+    /* Secondary Signal Orange (sparingly!) */
+    --vcd-orange: #EB6502;
+    --vcd-orange-20: #FBE0CC;
+    --vcd-orange-10: #FDF0E6;
+
+    /* Table & Chart Contrast Palette */
+    --vcd-dark-petrol: #30667D;
+    --vcd-grey-petrol: #4E8293;
+    --vcd-dark-green: #417059;
+    --vcd-yellow-green: #E7D425;
+
+    /* Neutrals */
+    --vcd-white: #FFFFFF;
+    --vcd-bg: #F6F8F9;
+    --vcd-border: #D0DCE0;
+    --vcd-text: #1A272C;
+    --vcd-text-muted: #526770;
+    --vcd-danger: #C92A2A;
+    --vcd-danger-bg: #FDEAEA;
+
+    /* Strict 0px radius per VCD CD manual */
+    --vcd-radius: 0px;
+
+    /* Typography */
+    --font-sans: 'Roboto', system-ui, -apple-system, sans-serif;
+    --font-slab: 'Roboto Slab', Georgia, serif;
+    --font-condensed: 'Roboto Condensed', 'Roboto', sans-serif;
+
+    /* Spacing */
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-5: 24px;
+    --sp-6: 32px;
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+    border-radius: 0px !important;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    color: var(--vcd-text);
+    background-color: var(--vcd-bg);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
+h1 {
+    font-family: var(--font-slab);
+    font-weight: 700;
+    margin: 0 0 var(--sp-3) 0;
+    line-height: 1.2;
+}
+
+h2, h3, h4 {
+    font-family: var(--font-sans);
+    font-weight: 700;
+    margin: 0 0 var(--sp-2) 0;
+    line-height: 1.25;
+}
+
+a {
+    color: var(--vcd-dark-petrol);
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+/* Exception for Leaflet vector/circle layers */
+.leaflet-container path.leaflet-interactive {
+    border-radius: initial !important;
+}

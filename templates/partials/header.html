@@ -1,0 +1,20 @@
+<header class="vcd-header">
+    <div class="vcd-header-inner">
+        <div class="vcd-header-brand">
+            <h1 class="vcd-header-title">{{ page_title or 'Catch Me If You Can' }}</h1>
+            <div class="vcd-header-sub">{{ branding.organization_name }}</div>
+        </div>
+        {% if header_links %}
+        <nav class="vcd-header-nav">
+            {% for label, href in header_links %}
+            <a href="{{ href }}">{{ label }}</a>
+            {% endfor %}
+        </nav>
+        {% endif %}
+        {% if branding.logo_header %}
+        <div class="vcd-logo-box">
+            <img src="{{ url_for('static', filename=branding.logo_header) }}" alt="{{ branding.organization_name }}">
+        </div>
+        {% endif %}
+    </div>
+</header>

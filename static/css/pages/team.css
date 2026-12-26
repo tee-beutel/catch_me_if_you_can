@@ -1,0 +1,120 @@
+/* Team Fullscreen Map + 4-Tab Bottom Sheet */
+.team-shell {
+    position: relative;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.team-topbar {
+    background: var(--vcd-petrol);
+    color: var(--vcd-white);
+    border-bottom: 3px solid var(--vcd-green);
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 1000;
+}
+
+.team-topbar-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.team-map-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 220px;
+}
+
+#team-map {
+    width: 100%;
+    height: 100%;
+}
+
+.team-banners {
+    position: absolute;
+    top: 8px;
+    left: 54px;
+    right: 64px;
+    z-index: 800;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+}
+
+.team-banners > * {
+    pointer-events: auto;
+}
+
+.team-map-controls {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 800;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.team-sheet {
+    background: var(--vcd-white);
+    border-top: 4px solid var(--vcd-petrol);
+    display: flex;
+    flex-direction: column;
+    height: 44vh;
+    min-height: 220px;
+    max-height: 78vh;
+    z-index: 900;
+    transition: height 0.15s ease;
+}
+
+.team-sheet.is-collapsed {
+    height: 48px;
+    min-height: 48px;
+}
+
+.team-sheet.is-expanded {
+    height: 74vh;
+}
+
+.team-sheet-bar {
+    display: flex;
+    align-items: stretch;
+    background: var(--vcd-petrol-05);
+    border-bottom: 2px solid var(--vcd-petrol);
+}
+
+.team-sheet-tabs {
+    display: flex;
+    flex: 1;
+}
+
+.team-sheet-tabs .vcd-tab-btn {
+    flex: 1;
+    padding: 10px 6px;
+    font-size: 0.75rem;
+    text-align: center;
+}
+
+.team-sheet-toggle {
+    background: var(--vcd-dark-petrol);
+    color: var(--vcd-white);
+    border: none;
+    padding: 0 12px;
+    font-weight: 900;
+    cursor: pointer;
+}
+
+.team-sheet-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--sp-3);
+}

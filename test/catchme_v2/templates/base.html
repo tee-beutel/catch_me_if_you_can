@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0{% block viewport_extra %}{% endblock %}">
+    <title>{% block title %}Catch Me If You Can{% endblock %}</title>
+    <meta name="theme-color" content="#049EAB">
+    {% if logos.pwa_icon %}
+    <link rel="icon" type="image/png" href="{{ logos.pwa_icon }}">
+    <link rel="apple-touch-icon" href="{{ logos.pwa_icon }}">
+    {% endif %}
+    {% block head_meta %}{% endblock %}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@700&family=Roboto+Slab:wght@400;700&family=Roboto:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ app_base_path }}/static/css/vcd-tokens.css">
+    <link rel="stylesheet" href="{{ app_base_path }}/static/css/components.css">
+    <link rel="stylesheet" href="{{ app_base_path }}/static/css/pages.css">
+    {% block head_extra %}{% endblock %}
+    <script>window.__APP_PREFIX__ = {{ app_base_path | tojson }};</script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    <svg width="0" height="0" style="position:absolute;" aria-hidden="true">
+        <defs>
+            <pattern id="red-hatch" width="10" height="10" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+                <line x1="0" y1="0" x2="0" y2="10" stroke="#C81E1E" stroke-width="3" />
+            </pattern>
+        </defs>
+    </svg>
+    <div id="vcd-toast-root" class="vcd-toast-root"></div>
+    {% block body %}{% endblock %}
+    {% block scripts %}{% endblock %}
+</body>
+</html>

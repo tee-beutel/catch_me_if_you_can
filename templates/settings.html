@@ -1,990 +1,353 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Einstellungen - Catch Me</title>
-    <!-- VCD Hausschriften laden -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@700&family=Roboto:wght@400;700;900&display=swap" rel="stylesheet">
-    <style>
-        /* Basis VCD-Typografie und Farben */
-        body {
-            font-family: 'Roboto', Arial, sans-serif;
-            padding: 20px;
-            max-width: 800px;
-            margin: auto;
-            background-color: #f4f7f6;
-            color: #333;
-        }
-        .header-section {
-            display: flex;
-            justify-content: flex-end;
-            align-items: center;
-            margin-bottom: 20px;
-        }
-        .card {
-            background: white;
-            padding: 30px;
-            border: 1px solid #ddd;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
-        }
-        h2, h3 {
-            font-family: 'Roboto Slab', serif;
-            font-weight: 700;
-            color: #049EAB; /* VCD Petrol */
-            margin-top: 0;
-        }
-        h2 { border-bottom: 2px solid #049EAB; padding-bottom: 10px; margin-bottom: 25px; }
-        h3 { border-bottom: 1px solid #eee; padding-bottom: 5px; margin-top: 30px; }
+{% extends "base.html" %}
+{% from "partials/accordion_macros.html" import accordion %}
 
-        .form-group { margin-bottom: 20px; }
-        label { display: block; font-family: 'Roboto', Arial, sans-serif; font-weight: 400; margin-bottom: 5px; color: #444; }
-        input[type="text"], input[type="number"], input[type="datetime-local"], select {
-            width: 100%;
-            padding: 10px;
-            border: 1px solid #ccc;
-            box-sizing: border-box;
-            font-size: 14px;
-            font-family: 'Roboto', sans-serif;
-        }
-        .checkbox-label {
-            display: flex;
-            align-items: center;
-            font-weight: normal;
-            font-size: 1em;
-            cursor: pointer;
-        }
-        .checkbox-label input { width: auto; margin-right: 10px; transform: scale(1.2); }
-        .help-text { font-size: 0.85em; color: #666; margin-top: 4px; line-height: 1.4; }
+{% block title %}Einstellungen — Catch Me If You Can{% endblock %}
 
-        .row { display: flex; gap: 15px; }
-        .row .form-group { flex: 1; }
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/settings.css') }}">
+{% endblock %}
 
-        .btn-container { display: flex; gap: 10px; margin-top: 30px; border-top: 2px solid #eee; padding-top: 20px; }
-        /* Buttons */
-        .btn {
-            padding: 12px 24px;
-            border: none;
-            cursor: pointer;
-            font-family: 'Roboto', sans-serif;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: white;
-            font-size: 14px;
-            text-align: center;
-            transition: background 0.2s ease;
-        }
-        .btn-save { background-color: #049EAB; flex: 2; }
-        .btn-save:hover { background-color: #038c98; }
-        .btn-back { background-color: #6c757d; text-decoration: none; flex: 1; }
-        .btn-back:hover { background-color: #5a6268; }
-        .btn-neutral { background-color: #6c757d; }
+{% block body %}
+{% set page_title = 'Spieleinstellungen & Branding' %}
+{% set header_links = [
+    ('Admin-Konsole', url_for('admin.admin_console', admin_slug=admin_slug)),
+    ('Haltestellen-Editor', url_for('stops.stop_config_page', admin_slug=admin_slug)),
+    ('Diagnose', url_for('debug.debug_console', admin_slug=admin_slug))
+] %}
+{% include "partials/header.html" %}
 
-        .btn-editor {
-            background-color: #049EAB;
-            color: white;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 12px 20px;
-            font-family: 'Roboto', sans-serif;
-            font-weight: 900;
-            transition: background 0.2s ease;
-        }
-        .btn-editor:hover { background-color: #038c98; }
-
-        .danger-zone {
-            margin-top: 40px;
-            padding: 20px;
-            background-color: #fffaf6;
-            border: 1px solid #EB6502;
-        }
-        .danger-zone h3 { margin-top: 0; color: #EB6502; font-size: 1.2em; border-bottom: none; padding-bottom: 0; }
-        .btn-danger { background-color: #EB6502; color: white; width: 100%; margin-top: 10px; }
-        .btn-danger:hover { background-color: #d15902; }
-        
-        /* Team Row Styles */
-        .team-row { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; background: #f8f9fa; padding: 10px; border: 1px solid #e9ecef; flex-wrap: wrap; }
-        .team-row b { width: 80px; }
-        .t-new-name { flex: 2; min-width: 150px; }
-        .t-role { flex: 1; min-width: 100px; }
-        .t-pin { flex: 1; max-width: 80px; min-width: 70px; }
-        .t-active-label { flex: 1; display:flex; align-items:center; gap:5px; min-width: 70px; }
-    </style>
-</head>
-<body>
-    <div class="header-section">
-        <img src="/static/VCD-Logo_UZ-unten_RGB_NI01.png" alt="VCD Logo" style="height: 50px;">
+<main class="vcd-container" style="padding-bottom:84px;">
+    <div class="vcd-tabs settings-tabs">
+        <button class="vcd-tab-btn is-active" data-tab="schedule">Zeitplan</button>
+        <button class="vcd-tab-btn" data-tab="field">Spielfeld & GPS</button>
+        <button class="vcd-tab-btn" data-tab="teams">Teams</button>
+        <button class="vcd-tab-btn" data-tab="nextbike">Nextbike</button>
+        <button class="vcd-tab-btn" data-tab="powerups">Powerup-Shop</button>
+        <button class="vcd-tab-btn" data-tab="branding">Branding & Logos</button>
+        <button class="vcd-tab-btn" data-tab="notifications">Benachrichtigungen</button>
+        <button class="vcd-tab-btn" data-tab="danger">Gefahrenzone</button>
     </div>
-    <div class="card">
-        <h2>Spiel-Einstellungen</h2>
-        
-        <h3>Zeitplan & Spielsteuerung</h3>
-        <p class="help-text" style="margin-bottom: 15px;">Lege hier fest, wann das Spiel startet und endet. Fünf Minuten vor Start und fünf Minuten nach Ende werden die Team-Dashboards in den Read-Only Modus versetzt.</p>
-        <div class="row">
-            <div class="form-group">
-                <label for="start_time">Startzeit:</label>
-                <input type="datetime-local" id="start_time" value="{{ config.start_time }}">
-            </div>
-            <div class="form-group">
-                <label for="end_time">Endzeit:</label>
-                <input type="datetime-local" id="end_time" value="{{ config.end_time }}">
-            </div>
-        </div>
-        <div class="form-group">
-            <label class="checkbox-label">
-                <input type="checkbox" id="enable_mid_game_swap" {% if config.get('enable_mid_game_swap', True) %}checked{% endif %}>
-                <b>Automatischen Rollentausch (Halbzeit) aktivieren</b>
-            </label>
-            <div class="help-text" style="margin-left: 25px;">Tauscht zur exakten Mitte zwischen Start- und Endzeit einmalig die Rollen. Teams sehen ihre kommende Rolle vorher.</div>
-            
-            <label class="checkbox-label" style="margin-top: 10px; margin-left: 25px;">
-                <input type="checkbox" id="shuffle_stops_on_swap" {% if config.get('shuffle_stops_on_swap', True) %}checked{% endif %}>
-                <b>Beim Rollentausch Haltestellen neu auswürfeln</b>
-            </label>
-        </div>
 
-        <h3>Spielablauf & Haltestellen</h3>
-        
-        <div class="form-group" style="background: #eef8f8; padding: 18px; border-left: 4px solid #049EAB; margin-bottom: 20px;">
-            <label for="active_stops_dataset" style="font-weight: 700; color: #026770;">Aktiver Haltestellen-Datensatz:</label>
-            <select id="active_stops_dataset" style="background: white; border: 1px solid #049EAB; font-weight: 500;">
-                {% for ds in available_datasets %}
-                <option value="{{ ds }}" {% if ds == active_stops_dataset %}selected{% endif %}>{{ ds }}</option>
-                {% endfor %}
-            </select>
-            <div class="help-text">Wähle den JSON-Datensatz aus, der für das Spiel und die Zufallsauswahl der Haltestellen verwendet werden soll.</div>
-            <div style="margin-top: 14px;">
-                <a href="' + window.withAppPrefix('/adminconsole-{{ admin_url }}/stop_config') + '" class="btn btn-editor">🔗 Haltestellen-Datenbank verwalten</a>
-            </div>
-        </div>
-
-        <div class="form-group" id="geofence-group-container" style="background: #eef8f8; padding: 15px; border-left: 4px solid #049EAB; margin-bottom: 20px; transition: opacity 0.2s ease;">
-            <label class="checkbox-label" id="geofence_toggle_label">
-                <input type="checkbox" id="enable_geofences" {% if config.get('enable_geofences', False) %}checked{% endif %}>
-                <b>Geofencing-Regeln aktivieren (Spielfeldbegrenzung & Sperrzonen)</b>
-            </label>
-            <div class="help-text" id="geofence_toggle_help" style="margin-left: 25px;">
-                Überwacht per GPS, ob Teams das Spielfeld verlassen oder definierte Sperrzonen betreten.
-            </div>
-        </div>
-
-        <div class="row">
-            <div class="form-group">
-                <label for="target_stops">Aktive Haltestellen:</label>
-                <input type="number" id="target_stops" value="{{ config.target_stops }}" min="1">
-                <div class="help-text">Gleichzeitig auf der Karte sichtbar.</div>
-            </div>
-            <div class="form-group">
-                <label for="max_history">Historien-Limit:</label>
-                <input type="number" id="max_history" value="{{ config.max_history }}" min="0">
-                <div class="help-text">Verhindert direkte Wiederholungen.</div>
-            </div>
-        </div>
-
-        <div class="form-group" style="margin-top: -5px; margin-bottom: 20px;">
-            <label class="checkbox-label">
-                <input type="checkbox" id="auto_calculate_stops" {% if config.get('auto_calculate_stops', True) %}checked{% endif %}>
-                <b>Automatische Berechnung ein-/ausschalten</b>
-            </label>
-            <div class="help-text" style="margin-left: 25px;">Passt die aktiven Haltestellen und das Historien-Limit dynamisch an die Teamanzahl an.</div>
-        </div>
-
-        <div class="form-group" style="margin-bottom: 20px;">
-            <label for="num_bonus_stops">Anzahl gleichzeitiger Bonushaltestellen:</label>
-            <input type="number" id="num_bonus_stops" value="{{ config.get('num_bonus_stops', 1) }}" min="0">
-            <div class="help-text">Gibt Läufer-Teams beim Erreichen +2 Extrapunkte (unabhängig vom Faktor). Bei 0 deaktiviert.</div>
-        </div>
-
-        <div class="form-group" style="background: #e6f7f8; padding: 15px; border-left: 4px solid #049EAB; margin-top: 10px;">
-            <label class="checkbox-label">
-                <input type="checkbox" id="auto_approve_stops" {% if config.get('auto_approve_stops', False) %}checked{% endif %}>
-                <b>Erreichte Haltestellen automatisch per GPS (Traccar) gutschreiben</b>
-            </label>
-            <div class="help-text" style="margin-left: 25px; margin-bottom: 12px;">
-                Prüft beim Einreichen einer Haltestelle automatisch, ob sich das Team in den <b>letzten 5 Minuten</b> innerhalb des angegebenen Radius um die Haltestelle befunden hat. Falls noch nicht, wird die Anfrage <b>1 Minute lang</b> weiter auf eingehende GPS-Punkte überwacht. Klappt auch das nicht, landet die Anfrage wie im Standard-Spiel zur manuellen Freigabe beim Spielleiter.
-            </div>
-            <div style="margin-left: 25px; max-width: 280px;">
-                <label for="stop_radius_meters">Ausschlaggebender Radius (in Metern):</label>
-                <input type="number" id="stop_radius_meters" value="{{ config.get('stop_radius_meters', 100) }}" min="5" step="5">
-            </div>
-        </div>
-
-        <h3>🚲 Nextbike-Integration</h3>
-        <div class="form-group" style="background: #eef8f8; padding: 18px; border-left: 4px solid #0052A5; margin-bottom: 20px;">
-            <p class="help-text" style="margin-top: 0;">
-                Wähle die Nextbike-Städte/Systeme für euer Spielfeld aus. Die nächstgelegenen Standorte werden automatisch anhand des Schwerpunkts des gewählten Haltestellen-Datensatzes ermittelt.
-            </p>
-            <div id="nextbike-selected-chips" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;"></div>
-            <div id="nextbike-distance-warning" style="display: none; background: #fff3cd; border: 1px solid #f59e0b; color: #856404; padding: 10px 12px; border-radius: 4px; margin-bottom: 12px; font-size: 0.9em; font-weight: bold;"></div>
-
-            <div style="background: white; padding: 12px; border: 1px solid #d0e8ea; border-radius: 4px; margin-bottom: 12px;">
-                <b style="color: #0052A5; font-size: 0.95em;">Nächstgelegene Nextbike-Standorte (Top 8):</b>
-                <div id="nextbike-nearest-list" style="margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px;">
-                    <span style="color: #666; font-size: 0.9em;">Lade Nextbike-Standorte...</span>
+    <div class="settings-panels">
+        <!-- 1. Zeitplan -->
+        <div class="vcd-tab-panel is-active" data-tab="schedule">
+            <div class="vcd-card">
+                <h2>Spielzeit & Phasen</h2>
+                <div class="vcd-grid-2">
+                    <div class="vcd-field">
+                        <label for="cfg-start-time">Startzeit (ISO lokal, z. B. 2026-06-01T14:00)</label>
+                        <input id="cfg-start-time" class="vcd-input" type="datetime-local" value="{{ game_cfg.start_time }}">
+                    </div>
+                    <div class="vcd-field">
+                        <label for="cfg-end-time">Endzeit</label>
+                        <input id="cfg-end-time" class="vcd-input" type="datetime-local" value="{{ game_cfg.end_time }}">
+                    </div>
                 </div>
-            </div>
-
-            <div style="background: white; padding: 12px; border: 1px solid #d0e8ea; border-radius: 4px;">
-                <label for="nextbike-search-input" style="font-weight: 700; color: #0052A5; font-size: 0.95em;">Weltweit nach weiteren Städten suchen:</label>
-                <input type="text" id="nextbike-search-input" placeholder="Stadt oder Systemname eingeben (z. B. Berlin, Hannover, Leipzig)..." style="margin-bottom: 8px;">
-                <div id="nextbike-search-results" style="max-height: 200px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px;"></div>
-            </div>
-        </div>
-
-        <h3>👑 Admin-GPS-Tracking („Catch the Admin“)</h3>
-        <div class="form-group" style="background: #fdf0e6; padding: 18px; border-left: 4px solid #EB6502; margin-bottom: 20px;">
-            <label class="checkbox-label">
-                <input type="checkbox" id="share_admin_location" {% if config.get('share_admin_location', False) %}checked{% endif %} onchange="toggleAdminTraccarBox()">
-                <b>Admin-Standort während des Spiels teilen (aktiviert „Catch the Admin“)</b>
-            </label>
-            <div class="help-text" style="margin-left: 25px;">
-                Wenn aktiviert, kannst du deinen eigenen Standort per Traccar senden. Fänger können im Powerup-Shop den Admin-Standort zeitlich begrenzt aufdecken und durch Fangen Extrapunkte gewinnen.
-            </div>
-            <div id="admin-traccar-box" style="margin-top: 12px; margin-left: 25px; background: white; border: 1px solid #f5cba7; border-radius: 4px; padding: 12px; display: {% if config.get('share_admin_location', False) %}block{% else %}none{% endif %};">
-                <div style="font-size: 0.9em; margin-bottom: 8px;">
-                    <b>Admin Traccar-Geräte-ID (Slug):</b> <code id="admin-traccar-slug-display">{{ admin_traccar_slug }}</code>
+                <div class="vcd-field">
+                    <label for="cfg-timezone">Zeitzone</label>
+                    <input id="cfg-timezone" class="vcd-input" type="text" value="{{ game_cfg.timezone }}">
                 </div>
-                <a href="org.traccar.client://config?url={{ traccar_position_url }}&id={{ admin_traccar_slug }}&accuracy=high&distance=5&heartbeat=10&stopDetection=true" class="btn" style="background-color: #AEC905; color: #333; display: inline-block; text-decoration: none; padding: 10px 16px; border-radius: 4px; font-size: 13px;">
-                    ⚙ Admin-Tracker in Traccar automatisch einrichten
-                </a>
-                <div class="help-text" style="margin-top: 8px;">
-                    Server: <b>{{ traccar_position_url }}</b> | ID: <b>{{ admin_traccar_slug }}</b>
+                <div class="vcd-field">
+                    <label><input id="cfg-halftime-swap" type="checkbox" {% if game_cfg.halftime_swap %}checked{% endif %}> Automatischer Halbzeit-Rollentausch</label>
+                </div>
+                <div class="vcd-field">
+                    <label><input id="cfg-halftime-reroll" type="checkbox" {% if game_cfg.halftime_reroll_stops %}checked{% endif %}> Haltestellen & Historie zur Halbzeit neu auslosen</label>
                 </div>
             </div>
         </div>
 
-        <h3>Team-Verwaltung</h3>
-        <p class="help-text" style="margin-bottom: 15px;">Hier kannst du Teams hinzufügen, Namen ändern, Rollen und PINs vergeben sowie Teams deaktivieren. (Deaktivierte Teams werden vom öffentlichen Leaderboard entfernt, können vom Admin aber weiterhin mit Punkten versorgt werden).</p>
-        
-        <div id="teams-container">
-            {% for team_id, data in sorted_teams %}
-            <div class="team-row">
-                <b><span class="team-index-label">{{ team_id }}</span></b>
-                <input type="hidden" class="t-id" value="{{ team_id }}">
-                <input type="text" class="t-new-name" value="{{ data.display_name }}" placeholder="Teamname">
-                <select class="t-role">
-                    <option value="keine" {% if data.role == 'keine' %}selected{% endif %}>Keine</option>
-                    <option value="läufer" {% if data.role == 'läufer' %}selected{% endif %}>Läufer</option>
-                    <option value="fänger" {% if data.role == 'fänger' %}selected{% endif %}>Fänger</option>
-                </select>
-                <input type="text" class="t-pin" value="{{ data.pin }}" placeholder="PIN">
-                <label class="t-active-label">
-                    <input type="checkbox" class="t-active" {% if not data.get('deactivated', False) %}checked{% endif %}> Aktiv
-                </label>
-                <button class="btn btn-danger" style="padding: 8px; width: auto; margin:0;" onclick="this.parentElement.remove();">X</button>
+        <!-- 2. Spielfeld & GPS -->
+        <div class="vcd-tab-panel" data-tab="field">
+            <div class="vcd-card">
+                <h2>Datensatz, Punkte & GPS</h2>
+                <div class="vcd-grid-2">
+                    <div class="vcd-field">
+                        <label for="cfg-active-dataset">Aktiver Haltestellen-Datensatz</label>
+                        <select id="cfg-active-dataset" class="vcd-select">
+                            {% for ds in datasets %}
+                            <option value="{{ ds }}" {% if ds == game_cfg.active_dataset %}selected{% endif %}>{{ ds }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="vcd-field">
+                        <label for="cfg-stop-radius">Haltestellen-Radius (Meter)</label>
+                        <input id="cfg-stop-radius" class="vcd-input" type="number" value="{{ game_cfg.stop_radius_meters }}">
+                    </div>
+                    <div class="vcd-field">
+                        <label for="cfg-base-stop-points">Basispunkte pro Haltestelle</label>
+                        <input id="cfg-base-stop-points" class="vcd-input" type="number" step="0.5" value="{{ game_cfg.base_stop_points }}">
+                    </div>
+                    <div class="vcd-field">
+                        <label for="cfg-catch-hunter-points">Fangprämie (Fänger)</label>
+                        <input id="cfg-catch-hunter-points" class="vcd-input" type="number" step="0.5" value="{{ game_cfg.catch_hunter_points }}">
+                    </div>
+                    <div class="vcd-field">
+                        <label for="cfg-catch-prey-penalty">Strafpunkte bei Fang (Läufer)</label>
+                        <input id="cfg-catch-prey-penalty" class="vcd-input" type="number" step="0.5" value="{{ game_cfg.catch_prey_penalty }}">
+                    </div>
+                    <div class="vcd-field">
+                        <label for="cfg-num-bonus">Anzahl Bonushaltestellen</label>
+                        <input id="cfg-num-bonus" class="vcd-input" type="number" min="0" value="{{ game_cfg.num_bonus_stops }}">
+                    </div>
+                    <div class="vcd-field">
+                        <label for="cfg-bonus-points">Bonushaltestellen-Extrapunkte</label>
+                        <input id="cfg-bonus-points" class="vcd-input" type="number" step="0.5" value="{{ game_cfg.bonus_stop_points }}">
+                    </div>
+                </div>
+                <div class="vcd-infobox">
+                    <span id="sizing-summary">Empfehlung: {{ sizing.target_stops }} aktive Haltestellen, {{ sizing.max_history }} Historie ({{ sizing.utilization_pct }}% Auslastung)</span>
+                    {% if sizing.utilization_warning %}
+                    <strong style="color:var(--vcd-danger);"> — Warnung: &gt; 75% Pool-Auslastung!</strong>
+                    {% endif %}
+                </div>
+                <div class="vcd-grid-2">
+                    <div class="vcd-field">
+                        <label><input id="cfg-auto-target" type="checkbox" {% if game_cfg.auto_target_stops %}checked{% endif %}> Aktive Haltestellen automatisch berechnen</label>
+                        <input id="cfg-target-stops" class="vcd-input" type="number" min="1" value="{{ game_cfg.target_stops }}">
+                    </div>
+                    <div class="vcd-field">
+                        <label><input id="cfg-auto-history" type="checkbox" {% if game_cfg.auto_max_history %}checked{% endif %}> Historie-Größe automatisch berechnen</label>
+                        <input id="cfg-max-history" class="vcd-input" type="number" min="0" value="{{ game_cfg.max_history }}">
+                    </div>
+                </div>
+                <div class="vcd-field">
+                    <label><input id="cfg-share-admin-loc" type="checkbox" {% if game_cfg.share_admin_location %}checked{% endif %}> Admin-Standort für „Catch the Admin“ freigeben</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Teams -->
+        <div class="vcd-tab-panel" data-tab="teams">
+            <div class="vcd-card">
+                <h2>Neues Team anlegen</h2>
+                <form id="form-add-team" class="vcd-grid-2">
+                    <div class="vcd-field"><label>Teamname</label><input id="new-team-name" class="vcd-input" required></div>
+                    <div class="vcd-field"><label>PIN</label><input id="new-team-pin" class="vcd-input" required></div>
+                    <div class="vcd-field"><label>Start-Rolle</label>
+                        <select id="new-team-role" class="vcd-select">
+                            <option value="">Automatisch (-30 Min.)</option>
+                            <option value="runner">Läufer</option>
+                            <option value="catcher">Fänger</option>
+                        </select>
+                    </div>
+                    <div style="display:flex;align-items:flex-end;margin-bottom:12px;">
+                        <button type="submit" class="vcd-btn vcd-btn--green">Team anlegen</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="vcd-card">
+                <h2>Teams verwalten</h2>
+                <table class="vcd-table">
+                    <thead><tr><th>Name</th><th>PIN</th><th>ID</th><th>Rolle</th><th>Aktion</th></tr></thead>
+                    <tbody>
+                        {% for t in teams %}
+                        <tr>
+                            <td><strong>{{ t.display_name }}</strong></td>
+                            <td><code>{{ t.pin }}</code></td>
+                            <td><code>{{ t.id }}</code></td>
+                            <td>
+                                <select class="vcd-select" data-team-role-sel="{{ t.id }}">
+                                    <option value="" {% if not t.role %}selected{% endif %}>Offen</option>
+                                    <option value="runner" {% if t.role == 'runner' %}selected{% endif %}>Läufer</option>
+                                    <option value="catcher" {% if t.role == 'catcher' %}selected{% endif %}>Fänger</option>
+                                </select>
+                            </td>
+                            <td><button class="vcd-btn vcd-btn--sm vcd-btn--danger" data-team-del="{{ t.id }}">Löschen</button></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 4. Nextbike -->
+        <div class="vcd-tab-panel" data-tab="nextbike">
+            {% call accordion('nb_search', 'Nextbike-Städte suchen & hinzufügen', 'Sortiert nach Entfernung zum Spielfeld', open=true) %}
+            <div style="display:flex;gap:8px;margin-bottom:12px;">
+                <input id="nb-search-input" class="vcd-input" placeholder="Stadtname suchen (z. B. Braunschweig)">
+                <button id="btn-nb-search" type="button" class="vcd-btn">Suchen</button>
+            </div>
+            <div id="nb-search-results"></div>
+            {% endcall %}
+
+            <div class="vcd-card">
+                <h3>Ausgewählte Nextbike-Städte</h3>
+                <div id="nb-selected-list">
+                    {% for c in notif_cfg.nextbike_cities %}
+                    {% set cid = c.uid if c is mapping else c %}
+                    {% set cname = c.name if c is mapping else c %}
+                    <div data-city-uid="{{ cid }}" data-city-name="{{ cname }}" style="display:flex;justify-content:space-between;padding:4px 8px;border:1px solid var(--vcd-border);margin-bottom:4px;">
+                        <span>{{ cname }} ({{ cid }})</span>
+                        <button type="button" class="vcd-btn vcd-btn--sm vcd-btn--danger">Entfernen</button>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. Powerup-Shop -->
+        <div class="vcd-tab-panel" data-tab="powerups">
+            <div class="vcd-card">
+                <h2>Globale Token- & Shop-Regeln</h2>
+                <div class="vcd-field">
+                    <label><input id="pu-global-enabled" type="checkbox" {% if pu_cfg.enabled %}checked{% endif %}> Powerup-Shop aktivieren</label>
+                </div>
+                <div class="vcd-grid-2">
+                    <div class="vcd-field"><label>Token-Intervall (Sek.)</label><input id="pu-token-interval" class="vcd-input" type="number" value="{{ pu_cfg.token_interval_sec }}"></div>
+                    <div class="vcd-field"><label>Start-Offset (Min.)</label><input id="pu-start-offset" class="vcd-input" type="number" value="{{ pu_cfg.start_offset_min }}"></div>
+                    <div class="vcd-field"><label>Start-Tokens</label><input id="pu-starting-tokens" class="vcd-input" type="number" value="{{ pu_cfg.starting_tokens }}"></div>
+                    <div class="vcd-field"><label>Endspiel-Sperre (Min. vor Ende)</label><input id="pu-endgame-lock" class="vcd-input" type="number" value="{{ pu_cfg.endgame_lock_min }}"></div>
+                    <div class="vcd-field"><label>Halbzeit-Verhalten</label>
+                        <select id="pu-halftime-behavior" class="vcd-select">
+                            <option value="freeze" {% if pu_cfg.halftime_behavior == 'freeze' %}selected{% endif %}>Einfrieren (freeze)</option>
+                            <option value="reset" {% if pu_cfg.halftime_behavior == 'reset' %}selected{% endif %}>Zurücksetzen (reset)</option>
+                        </select>
+                    </div>
+                    <div class="vcd-field"><label>Limit-Bezug</label>
+                        <select id="pu-limit-scope" class="vcd-select">
+                            <option value="per_phase" {% if pu_cfg.limit_scope == 'per_phase' %}selected{% endif %}>Pro Halbzeit (per_phase)</option>
+                            <option value="per_game" {% if pu_cfg.limit_scope == 'per_game' %}selected{% endif %}>Pro Spiel (per_game)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <h3>Katalog der 11 Powerups</h3>
+            {% for key, meta in powerup_catalog.items() %}
+            {% set item = pu_cfg['items'].get(key, meta['default']) %}
+            <details class="vcd-accordion" data-acc-key="cfg_pu_{{ key }}" data-pu-key="{{ key }}">
+                <summary>
+                    <span class="vcd-accordion-title">
+                        <span class="vcd-accordion-chevron">▸</span>
+                        <strong>{{ meta.name }}</strong>
+                    </span>
+                    <span class="vcd-accordion-meta">{{ 'Aktiv' if item.enabled else 'Aus' }} · {{ item.cost }} Tokens</span>
+                </summary>
+                <div class="vcd-accordion-body">
+                    <p style="margin-top:0;">{{ meta.short_desc }}</p>
+                    <div class="vcd-field"><label><input type="checkbox" data-pu-field="enabled" {% if item.enabled %}checked{% endif %}> Aktiv</label></div>
+                    <div class="vcd-grid-2">
+                        <div class="vcd-field"><label>Kosten (Tokens)</label><input class="vcd-input" type="number" data-pu-field="cost" value="{{ item.cost }}"></div>
+                        <div class="vcd-field"><label>Dauer (Sek.)</label><input class="vcd-input" type="number" data-pu-field="duration_sec" value="{{ item.duration_sec }}"></div>
+                        <div class="vcd-field"><label>Cooldown (Sek.)</label><input class="vcd-input" type="number" data-pu-field="cooldown_sec" value="{{ item.cooldown_sec }}"></div>
+                        <div class="vcd-field"><label>Cooldown-Scope</label>
+                            <select class="vcd-select" data-pu-field="cooldown_scope">
+                                {% for sc in ['self', 'global', 'target', 'stop'] %}
+                                <option value="{{ sc }}" {% if item.cooldown_scope == sc %}selected{% endif %}>{{ sc }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="vcd-field"><label>Limit (0 = unbegrenzt)</label><input class="vcd-input" type="number" data-pu-field="limit" value="{{ item.limit }}"></div>
+                        {% if item.reward_points is defined %}
+                        <div class="vcd-field"><label>Extrapunkte</label><input class="vcd-input" type="number" step="0.5" data-pu-field="reward_points" value="{{ item.reward_points }}"></div>
+                        {% endif %}
+                    </div>
+                    <label><input type="checkbox" data-pu-field="endgame_lock" {% if item.endgame_lock %}checked{% endif %}> In Endspiel-Sperre blockieren</label>
+                </div>
+            </details>
+            {% endfor %}
+        </div>
+
+        <!-- 6. Branding & Logos -->
+        <div class="vcd-tab-panel" data-tab="branding">
+            <div class="vcd-card">
+                <h2>Verband & Kontaktdaten (Anleitung & VAPID)</h2>
+                <div class="vcd-grid-2">
+                    <div class="vcd-field"><label>Verbandsname</label><input id="brand-org-name" class="vcd-input" value="{{ branding.organization_name }}"></div>
+                    <div class="vcd-field"><label>Ansprechperson</label><input id="brand-contact-name" class="vcd-input" value="{{ branding.contact_name }}"></div>
+                    <div class="vcd-field"><label>Kontakt-E-Mail (für Datenschutz & Web-Push VAPID)</label><input id="brand-contact-email" type="email" class="vcd-input" value="{{ branding.contact_email }}" placeholder="info@vcd-beispiel.de"></div>
+                </div>
+            </div>
+
+            <div class="vcd-card">
+                <h2>Neues Logo in static/logos/ hochladen</h2>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                    <input id="logo-upload-input" type="file" accept=".png,.svg,.webp,.jpg,.jpeg">
+                    <button id="btn-upload-logo" type="button" class="vcd-btn vcd-btn--sm vcd-btn--green">Logo hochladen</button>
+                    <button type="button" class="vcd-btn vcd-btn--sm vcd-btn--outline" onclick="window.location.reload()">Ordner neu einlesen</button>
+                </div>
+            </div>
+
+            {% for slot_id, slot_title, current_path, dark_bg in [
+                ('logo-header', '1. Standard-Header-Logo', branding.logo_header, false),
+                ('logo-hero', '2. Startseiten- / Hero-Logo', branding.logo_hero, false),
+                ('logo-dark', '3. Logo für dunkle Flächen', branding.logo_dark, true),
+                ('logo-app-icon', '4. App- / PWA- & Push-Icon', branding.logo_app_icon, false)
+            ] %}
+            <div class="vcd-card">
+                <h3>{{ slot_title }}</h3>
+                <input id="brand-{{ slot_id }}" type="hidden" value="{{ current_path }}">
+                <div class="logo-grid">
+                    {% for logo in branding.available_logos %}
+                    <div class="logo-option {% if dark_bg %}is-dark-preview{% endif %} {% if logo.static_path == current_path %}is-selected{% endif %}" data-slot="{{ slot_id }}" data-path="{{ logo.static_path }}">
+                        <img src="{{ url_for('static', filename=logo.static_path) }}" alt="{{ logo.filename }}">
+                        <small>{{ logo.filename }}</small>
+                    </div>
+                    {% endfor %}
+                </div>
             </div>
             {% endfor %}
         </div>
-        <button class="btn btn-neutral" style="margin-top: 10px;" onclick="addTeamRow()">+ Weiteres Team hinzufügen</button>
 
-        <h3>Punkteverteilung</h3>
-        <div class="row">
-            <div class="form-group">
-                <label for="points_stop_reached">Haltestelle (Läufer):</label>
-                <input type="number" id="points_stop_reached" value="{{ config.points_stop_reached }}">
-            </div>
-            <div class="form-group">
-                <label for="points_caught_team">Team gefangen (Fänger):</label>
-                <input type="number" id="points_caught_team" value="{{ config.points_caught_team }}">
-            </div>
-            <div class="form-group">
-                <label for="points_was_caught">Gefangen worden (Läufer):</label>
-                <input type="number" id="points_was_caught" value="{{ config.points_was_caught }}">
-            </div>
-        </div>
-
-        <h3>Telegram-Benachrichtigungen</h3>
-        <p class="help-text" style="margin-bottom: 15px;">
-            Konfiguriere hier den Telegram-Bot und die Empfänger. Aus Sicherheitsgründen werden gespeicherte Tokens und Chat-IDs nach dem Speichern nur noch maskiert angezeigt.
-        </p>
-        <div class="form-group" style="background: #eef8f8; padding: 18px; border-left: 4px solid #049EAB; margin-bottom: 20px;">
-            <label class="checkbox-label" style="margin-bottom: 18px;">
-                <input type="checkbox" id="telegram_enabled" {% if config.get('telegram_enabled', False) %}checked{% endif %}>
-                <b>Telegram-Benachrichtigungen global aktivieren</b>
-            </label>
-
-            <!-- Bot-Token Verwaltung -->
-            <div class="form-group" style="margin-bottom: 20px; background: white; padding: 14px; border: 1px solid #d0e8ea; border-radius: 4px;">
-                <label style="font-weight: 700; color: #026770; margin-bottom: 8px;">Telegram Bot-Token:</label>
-
-                <div id="saved-token-box" style="{% if not has_telegram_token %}display: none;{% endif %} align-items: center; justify-content: space-between; gap: 10px; background: #f4f7f6; padding: 10px 12px; border-radius: 3px; border: 1px solid #ccc; margin-bottom: 8px; display: {% if has_telegram_token %}flex{% else %}none{% endif %};">
-                    <div>
-                        <span style="font-size: 0.9em; color: #2e7d32; font-weight: 700;">🔒 Gespeichert:</span>
-                        <code style="margin-left: 6px; font-size: 0.95em; color: #333;">{{ masked_telegram_token }}</code>
-                    </div>
-                    <button type="button" class="btn btn-danger" style="width: auto; margin: 0; padding: 6px 12px; font-size: 12px;" onclick="removeSavedToken()">Token entfernen</button>
+        <!-- 7. Benachrichtigungen (Telegram) -->
+        <div class="vcd-tab-panel" data-tab="notifications">
+            <div class="vcd-card">
+                <h2>Telegram Bot (Secrets maskiert)</h2>
+                <div class="vcd-field">
+                    <label><input id="tg-enabled" type="checkbox" {% if tg_masked.enabled %}checked{% endif %}> Telegram-Benachrichtigungen aktivieren</label>
                 </div>
-
-                <input type="password" id="new_telegram_bot_token" value="" autocomplete="new-password" placeholder="{% if has_telegram_token %}Neues Token eingeben, um das bestehende zu überschreiben (optional){% else %}z. B. 123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ{% endif %}">
-                <input type="hidden" id="clear_telegram_token" value="false">
-                <div class="help-text">Leer lassen, um ein bereits gespeichertes Token unverändert beizubehalten.</div>
+                <div class="vcd-field">
+                    <label>Bot-Token (aktuell: <code>{{ tg_masked.token_masked or 'nicht gesetzt' }}</code>)</label>
+                    <input id="tg-bot-token" class="vcd-input" type="password" placeholder="Neuen Token nur zum Ändern eingeben">
+                </div>
             </div>
 
-            <!-- Chat-IDs Verwaltung -->
-            <div class="form-group" style="margin-bottom: 0; background: white; padding: 14px; border: 1px solid #d0e8ea; border-radius: 4px;">
-                <label style="font-weight: 700; color: #026770; margin-bottom: 8px;">Hinterlegte Telegram-Empfänger (Chat-IDs):</label>
-
-                <div id="telegram-chats-list" style="margin-bottom: 12px;">
-                    {% for chat in masked_telegram_chats %}
-                    <div class="team-row tg-chat-existing" data-uid="{{ chat.uid }}" style="margin-bottom: 8px; padding: 8px 10px;">
-                        <input type="text" class="tg-chat-name" value="{{ chat.name }}" placeholder="Name (z. B. Spielleitung)" style="flex: 2; min-width: 150px;">
-                        <span style="flex: 1; font-family: monospace; background: #f4f7f6; padding: 8px 10px; border: 1px solid #ddd; border-radius: 3px; color: #555; text-align: center; min-width: 110px;">
-                            ID: {{ chat.masked_id }}
-                        </span>
-                        <button type="button" class="btn btn-danger" style="padding: 8px 12px; width: auto; margin: 0; font-size: 12px;" onclick="this.parentElement.remove();">Entfernen</button>
-                    </div>
+            {% call accordion('tg_recipients', 'Telegram-Empfänger verwalten', tg_masked.recipient_count ~ ' konfiguriert', open=true) %}
+            <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+                <input id="tg-rec-name" class="vcd-input" style="max-width:200px;" placeholder="Name">
+                <input id="tg-rec-chatid" class="vcd-input" style="max-width:200px;" placeholder="Chat-ID">
+                <button id="btn-tg-add" type="button" class="vcd-btn vcd-btn--sm vcd-btn--green">Hinzufügen</button>
+            </div>
+            <table class="vcd-table">
+                <thead><tr><th>Name</th><th>Maskierte Chat-ID</th><th>Aktion</th></tr></thead>
+                <tbody>
+                    {% for r in tg_masked.recipients %}
+                    <tr>
+                        <td>{{ r.name }}</td>
+                        <td><code>{{ r.chat_id_masked }}</code></td>
+                        <td>{% if not r.from_env %}<button type="button" class="vcd-btn vcd-btn--sm vcd-btn--danger" data-tg-del="{{ r.uid }}">Löschen</button>{% else %}<span class="vcd-badge">.env</span>{% endif %}</td>
+                    </tr>
                     {% endfor %}
-                </div>
-
-                <div style="border-top: 1px dashed #ccc; padding-top: 12px;">
-                    <label style="font-size: 0.9em; color: #444; margin-bottom: 6px;">Neuen Empfänger hinzufügen:</label>
-                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                        <input type="text" id="add_tg_chat_name" placeholder="Name (z. B. Orga-Gruppe oder Tim)" style="flex: 1; min-width: 160px;">
-                        <input type="text" id="add_tg_chat_id" placeholder="Chat-ID (z. B. 123456789 oder -987654321)" style="flex: 1; min-width: 180px;">
-                        <button type="button" class="btn btn-neutral" style="background-color: #049EAB; padding: 10px 16px;" onclick="addTelegramChatRow()">+ Hinzufügen</button>
-                    </div>
-                    <div class="help-text">Du kannst mehrere Empfänger hinzufügen. Erst mit Klick auf „Einstellungen Speichern“ werden die Änderungen übernommen.</div>
-                </div>
-            </div>
+                </tbody>
+            </table>
+            {% endcall %}
         </div>
 
-        <!-- === VAPID_EMAIL_SETTINGS === -->
-        <h3>🔔 Web-Push / Browser-Benachrichtigungen (VAPID)</h3>
-        <div class="form-group" style="background: #eef8f8; padding: 18px; border-left: 4px solid #049EAB; margin-bottom: 20px;">
-            <label for="vapid_email" style="font-weight: 700; color: #026770;">Kontakt-E-Mail-Adresse für Web-Push (VAPID-Subject):</label>
-            <input type="email" id="vapid_email" value="{{ config.get('vapid_email', '') }}" placeholder="z. B. tim.beutling@vcd-bs.de" style="width: 100%; padding: 10px; border: 1px solid #ccc; box-sizing: border-box; font-size: 14px; font-family: 'Roboto', sans-serif;">
-            <div class="help-text">
-                Pflichtangabe für Push-Dienste (insbesondere Apple/iOS &amp; iPadOS). Es muss eine echte Domain verwendet werden (<b>kein</b> <code>.local</code> oder <code>localhost</code>), da Apple Push-Benachrichtigungen sonst mit <code>HTTP 403 BadJwtToken</code> ablehnt. Das Präfix <code>mailto:</code> wird automatisch ergänzt.
+        <!-- 8. Gefahrenzone -->
+        <div class="vcd-tab-panel" data-tab="danger">
+            {% call accordion('danger_zone', 'Gefahrenzone: Spiel zurücksetzen', 'Irreversible Aktionen') %}
+            <div class="vcd-alert vcd-alert--danger">
+                Löscht alle Punkte, GPS-Verläufe, Logs, Anfragen und Powerup-Käufe. Teams und Einstellungen bleiben erhalten.
             </div>
-        </div>
-
-        <h3>⚡ Powerup-Shop Konfiguration (Fänger)</h3>
-        <div class="form-group" style="background: #f8f9fa; padding: 18px; border-left: 4px solid #EB6502; margin-bottom: 20px;">
-            <label class="checkbox-label" style="margin-bottom: 15px;">
-                <input type="checkbox" id="powerup_shop_enabled" {% if powerup_shop.get('enabled', True) %}checked{% endif %}>
-                <b>Powerup-Shop für Fänger aktivieren</b>
-            </label>
-
-            <div class="row" style="flex-wrap: wrap;">
-                <div class="form-group" style="min-width: 160px;">
-                    <label for="pu_token_interval_sec">Token-Intervall (Sek.):</label>
-                    <input type="number" id="pu_token_interval_sec" value="{{ powerup_shop.get('token_interval_sec', 60) }}" min="5">
-                </div>
-                <div class="form-group" style="min-width: 160px;">
-                    <label for="pu_start_offset_min">Start-Offset (Min.):</label>
-                    <input type="number" id="pu_start_offset_min" value="{{ powerup_shop.get('start_offset_min', 0) }}" min="0">
-                </div>
-                <div class="form-group" style="min-width: 160px;">
-                    <label for="pu_starting_tokens">Startguthaben (Tokens):</label>
-                    <input type="number" id="pu_starting_tokens" value="{{ powerup_shop.get('starting_tokens', 0) }}" min="0">
-                </div>
-                <div class="form-group" style="min-width: 160px;">
-                    <label for="pu_endgame_lock_min">Endspiel-Sperre (Min.):</label>
-                    <input type="number" id="pu_endgame_lock_min" value="{{ powerup_shop.get('endgame_lock_min', 5) }}" min="0">
-                </div>
-                <div class="form-group" style="min-width: 160px;">
-                    <label for="pu_limit_scope">Limit-Geltung:</label>
-                    <select id="pu_limit_scope">
-                        <option value="per_phase" {% if powerup_shop.get('limit_scope', 'per_phase') == 'per_phase' %}selected{% endif %}>Pro Fänger-Phase</option>
-                        <option value="per_game" {% if powerup_shop.get('limit_scope', 'per_phase') == 'per_game' %}selected{% endif %}>Pro gesamtem Spiel</option>
-                    </select>
-                </div>
-                <div class="form-group" style="min-width: 160px;">
-                    <label for="pu_halftime_behavior">Halbzeit-Verhalten:</label>
-                    <select id="pu_halftime_behavior">
-                        <option value="freeze" {% if powerup_shop.get('halftime_behavior', 'freeze') == 'freeze' %}selected{% endif %}>Tokens einfrieren (behalten)</option>
-                        <option value="reset" {% if powerup_shop.get('halftime_behavior', 'freeze') == 'reset' %}selected{% endif %}>Tokens zurücksetzen</option>
-                    </select>
-                </div>
-            </div>
-
-            <div style="margin-top: 10px;">
-                <b style="color: #333; display: block; margin-bottom: 10px;">Powerup-Katalog (11 Powerups):</b>
-                <div id="powerup-catalog-list" style="display: flex; flex-direction: column; gap: 10px;">
-                    {% for p_key, p_cfg in powerup_shop.catalog.items() %}
-                    <div class="powerup-cfg-card" data-key="{{ p_key }}" style="background: white; border: 1px solid #ddd; border-radius: 6px; padding: 12px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
-                            <label class="checkbox-label" style="margin: 0;">
-                                <input type="checkbox" class="pu-enabled" {% if p_cfg.get('enabled', True) %}checked{% endif %}>
-                                <b style="color: #049EAB;">{{ p_cfg.name }}</b> <code style="font-size: 0.8em; color: #777; margin-left: 6px;">({{ p_key }})</code>
-                            </label>
-                        </div>
-                        <div style="font-size: 0.82em; color: #666; margin-bottom: 10px;">{{ p_cfg.description }}</div>
-                        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px;">
-                            <div>
-                                <label style="font-size: 0.78em;">{% if p_key == 'catch_admin' %}Vorschlag (Tokens){% else %}Kosten (Tokens){% endif %}:</label>
-                                <input type="number" class="pu-cost" value="{{ p_cfg.cost }}" min="0">
-                            </div>
-                            {% if p_key == 'catch_admin' %}
-                            <div>
-                                <label style="font-size: 0.78em;">Min. Tokens:</label>
-                                <input type="number" class="pu-min-cost" value="{{ p_cfg.get('min_cost', 5) }}" min="1">
-                            </div>
-                            <div>
-                                <label style="font-size: 0.78em;">Max. Tokens:</label>
-                                <input type="number" class="pu-max-cost" value="{{ p_cfg.get('max_cost', 60) }}" min="1">
-                            </div>
-                            {% endif %}
-                            <div>
-                                <label style="font-size: 0.78em;">Dauer (Min.):</label>
-                                <input type="number" class="pu-duration" value="{{ p_cfg.duration_min }}" min="0">
-                            </div>
-                            <div>
-                                <label style="font-size: 0.78em;">Cooldown (Min.):</label>
-                                <input type="number" class="pu-cooldown" value="{{ p_cfg.cooldown_min }}" min="0">
-                            </div>
-                            <div>
-                                <label style="font-size: 0.78em;">Limit (0=unbegrenzt):</label>
-                                <input type="number" class="pu-limit" value="{{ p_cfg.limit }}" min="0">
-                            </div>
-                            <div>
-                                <label style="font-size: 0.78em;">Endspiel-Sperre (Min.):</label>
-                                <input type="number" class="pu-endgame-lock" value="{{ p_cfg.endgame_lock_min }}" min="0">
-                            </div>
-                            {% if p_key in ('bounty', 'catch_admin') %}
-                            <div>
-                                <label style="font-size: 0.78em;">Extrapunkte:</label>
-                                <input type="number" class="pu-extra-points" value="{{ p_cfg.get('extra_points', 3) }}" min="0">
-                            </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
-
-        <div class="btn-container">
-            <a href="/adminconsole-{{ admin_url }}" class="btn btn-back">Abbrechen</a>
-            <button class="btn btn-save" onclick="saveSettings()">Einstellungen Speichern</button>
-        </div>
-
-        <div class="danger-zone">
-            <h3>Gefahrenzone</h3>
-            <p style="font-size: 0.9em; color: #444; margin-bottom: 15px;">Löscht alle Teampunktestände, Koordinaten, GPS-Verläufe, konfigurierten Zeiten und den Spielverlauf (Teams, PINs und Grundeinstellungen bleiben erhalten).</p>
-            <button class="btn btn-danger" onclick="resetGame()">Spiel komplett zurücksetzen</button>
-            
-            <hr style="margin: 30px 0 20px 0; border: none; border-top: 1px solid #EB6502;">
-            
-            <h3 style="margin-top: 0;">Rollen zufällig neu zuweisen</h3>
-            <p style="font-size: 0.9em; color: #444; margin-bottom: 15px;">Weist allen aktiven Teams die Rollen (Läufer / Fänger) nach dem Zufallsprinzip neu zu. (Änderungen sind direkt sichtbar und gespeichert).</p>
-            <button class="btn btn-danger" onclick="randomizeRoles()">Rollen zufällig zuweisen</button>
-            
-            <hr style="margin: 30px 0 20px 0; border: none; border-top: 1px solid #EB6502;">
-            
-            <h3 style="margin-top: 0;">Haltestellen neu würfeln</h3>
-            <p style="font-size: 0.9em; color: #444; margin-bottom: 15px;">Würfelt sofort neue aktive Haltestellen aus und leert die Haltestellen-Historie. Die Teampunktestände und Rollen bleiben unberührt.</p>
-            <button class="btn btn-danger" onclick="shuffleStops()">Haltestellen durchwürfeln</button>
-            
-            <hr style="margin: 30px 0 20px 0; border: none; border-top: 1px solid #EB6502;">
-            
-            <h3 style="margin-top: 0;">Neue PINs für Teams auswürfeln</h3>
-            <p style="font-size: 0.9em; color: #444; margin-bottom: 15px;">Generiert für alle Teams neue 4-stellige Zufalls-PINs und aktualisiert deren Zugangs-URLs. (Änderungen sind direkt aktiv und gespeichert).</p>
-            <button class="btn btn-danger" onclick="randomizePins()">Neue PINs für Teams auswürfeln</button>
+            <button id="btn-reset-game" type="button" class="vcd-btn vcd-btn--danger">Spieldaten zurücksetzen</button>
+            {% endcall %}
         </div>
     </div>
+</main>
 
-    <script>
-        function addTeamRow() {
-            const container = document.getElementById('teams-container');
-            const existingInputs = container.querySelectorAll('.t-id');
-            let usedNumbers = [];
-            
-            existingInputs.forEach(input => {
-                let match = input.value.match(/Team (\d+)/);
-                if (match) usedNumbers.push(parseInt(match[1]));
-            });
-            
-            let nextNum = 1;
-            while(usedNumbers.includes(nextNum)) {
-                nextNum++;
-            }
-            
-            const teamId = "Team " + nextNum;
-            const row = document.createElement('div');
-            row.className = 'team-row';
-            row.innerHTML = `
-                <b><span class="team-index-label">${teamId}</span></b>
-                <input type="hidden" class="t-id" value="${teamId}">
-                <input type="text" class="t-new-name" value="${teamId}" placeholder="Teamname">
-                <select class="t-role">
-                    <option value="keine">Keine</option>
-                    <option value="läufer">Läufer</option>
-                    <option value="fänger">Fänger</option>
-                </select>
-                <input type="text" class="t-pin" value="${Math.floor(1000 + Math.random() * 9000)}" placeholder="PIN">
-                <label class="t-active-label">
-                    <input type="checkbox" class="t-active" checked> Aktiv
-                </label>
-                <button class="btn btn-danger" style="padding: 8px; width: auto; margin:0;" onclick="this.parentElement.remove();">X</button>
-            `;
-            container.appendChild(row);
-        }
+<div class="settings-sticky-bar">
+    <div>
+        <strong>Einstellungen</strong>
+        <span id="settings-dirty-badge" class="vcd-badge vcd-badge--catcher" style="display:none;margin-left:8px;">Ungespeicherte Änderungen</span>
+    </div>
+    <button id="btn-save-settings" class="vcd-btn vcd-btn--green">Speichern</button>
+</div>
+{% endblock %}
 
-        function removeSavedToken() {
-            document.getElementById('clear_telegram_token').value = 'true';
-            document.getElementById('saved-token-box').style.display = 'none';
-            const tokenInput = document.getElementById('new_telegram_bot_token');
-            tokenInput.placeholder = 'Token wird beim Speichern gelöscht (oder hier neues Token eingeben)';
-        }
-
-        function addTelegramChatRow() {
-            const nameInput = document.getElementById('add_tg_chat_name');
-            const idInput = document.getElementById('add_tg_chat_id');
-            const nameVal = nameInput.value.trim();
-            const idVal = idInput.value.trim();
-
-            if (!idVal) {
-                alert('Bitte gib eine gültige Telegram Chat-ID ein.');
-                return;
-            }
-
-            const list = document.getElementById('telegram-chats-list');
-            const count = list.querySelectorAll('.team-row, .tg-chat-existing, .tg-chat-new').length + 1;
-            const displayName = nameVal || ('Empfänger ' + count);
-
-            // Vorschau bereits maskiert darstellen
-            const maskedPreview = idVal.length > 5
-                ? idVal.slice(0, 2) + '••••' + idVal.slice(-3)
-                : '••••';
-
-            const row = document.createElement('div');
-            row.className = 'team-row tg-chat-new';
-            row.dataset.chatId = idVal;
-            row.style.marginBottom = '8px';
-            row.style.padding = '8px 10px';
-            row.style.borderColor = '#049EAB';
-
-            row.innerHTML = `
-                <input type="text" class="tg-chat-name" value="" placeholder="Name" style="flex: 2; min-width: 150px;">
-                <span style="flex: 1; font-family: monospace; background: #eef8f8; padding: 8px 10px; border: 1px solid #049EAB; border-radius: 3px; color: #026770; text-align: center; min-width: 110px;">
-                    Neu: ${maskedPreview}
-                </span>
-                <button type="button" class="btn btn-danger" style="padding: 8px 12px; width: auto; margin: 0; font-size: 12px;" onclick="this.parentElement.remove();">Entfernen</button>
-            `;
-            row.querySelector('.tg-chat-name').value = displayName;
-            list.appendChild(row);
-
-            nameInput.value = '';
-            idInput.value = '';
-        }
-
-        function saveSettings() {
-            const activeDataset = document.getElementById('active_stops_dataset').value;
-            const initialDataset = "{{ active_stops_dataset }}";
-            if (activeDataset !== initialDataset) {
-                if (!confirm(`Du änderst den Haltestellen-Datensatz von "${initialDataset}" zu "${activeDataset}".\n\nDie aktiven Haltestellen und die Historie werden auf den neuen Datensatz zurückgesetzt und neu ausgewürfelt. Fortfahren?`)) {
-                    return;
-                }
-            }
-
-            const targetStops = parseInt(document.getElementById('target_stops').value);
-            const maxHistory = parseInt(document.getElementById('max_history').value);
-            const pointsStopReached = parseInt(document.getElementById('points_stop_reached').value);
-            const pointsCaughtTeam = parseInt(document.getElementById('points_caught_team').value);
-            const pointsWasCaught = parseInt(document.getElementById('points_was_caught').value);
-            
-            const startTime = document.getElementById('start_time').value;
-            const endTime = document.getElementById('end_time').value;
-            
-            const enableSwap = document.getElementById('enable_mid_game_swap').checked;
-            const shuffleOnSwap = document.getElementById('shuffle_stops_on_swap').checked;
-            const autoCalculateStops = document.getElementById('auto_calculate_stops').checked;
-            const numBonusStops = parseInt(document.getElementById('num_bonus_stops').value);
-
-            const autoApproveStops = document.getElementById('auto_approve_stops').checked;
-            const stopRadiusMeters = parseFloat(document.getElementById('stop_radius_meters').value) || 100;
-            const enableGeofences = document.getElementById('enable_geofences').checked;
-
-            const telegramEnabled = document.getElementById('telegram_enabled').checked;
-            const vapidEmail = (document.getElementById('vapid_email')?.value || '').trim();
-            const newTelegramBotToken = document.getElementById('new_telegram_bot_token').value.trim();
-            const clearTelegramToken = document.getElementById('clear_telegram_token').value === 'true';
-
-            const shareAdminLocation = document.getElementById('share_admin_location').checked;
-
-            const powerupCatalogPayload = {};
-            document.querySelectorAll('.powerup-cfg-card').forEach(card => {
-                const key = card.dataset.key;
-                const entry = {
-                    enabled: card.querySelector('.pu-enabled').checked,
-                    cost: parseInt(card.querySelector('.pu-cost').value) || 0,
-                    duration_min: parseInt(card.querySelector('.pu-duration').value) || 0,
-                    cooldown_min: parseInt(card.querySelector('.pu-cooldown').value) || 0,
-                    limit: parseInt(card.querySelector('.pu-limit').value) || 0,
-                    endgame_lock_min: parseInt(card.querySelector('.pu-endgame-lock').value) || 0
-                };
-                const minC = card.querySelector('.pu-min-cost');
-                const maxC = card.querySelector('.pu-max-cost');
-                const extraP = card.querySelector('.pu-extra-points');
-                if (minC) entry.min_cost = parseInt(minC.value) || 5;
-                if (maxC) entry.max_cost = parseInt(maxC.value) || 60;
-                if (extraP) entry.extra_points = parseInt(extraP.value) || 0;
-                powerupCatalogPayload[key] = entry;
-            });
-
-            const powerupShopPayload = {
-                enabled: document.getElementById('powerup_shop_enabled').checked,
-                token_interval_sec: parseInt(document.getElementById('pu_token_interval_sec').value) || 60,
-                start_offset_min: parseInt(document.getElementById('pu_start_offset_min').value) || 0,
-                starting_tokens: parseInt(document.getElementById('pu_starting_tokens').value) || 0,
-                endgame_lock_min: parseInt(document.getElementById('pu_endgame_lock_min').value) || 5,
-                limit_scope: document.getElementById('pu_limit_scope').value,
-                halftime_behavior: document.getElementById('pu_halftime_behavior').value,
-                catalog: powerupCatalogPayload
-            };
-
-            // Falls noch etwas in den "Neuen Empfänger hinzufügen"-Feldern steht, automatisch übernehmen
-            const pendingChatId = document.getElementById('add_tg_chat_id').value.trim();
-            if (pendingChatId) {
-                addTelegramChatRow();
-            }
-
-            const keptTelegramChats = [];
-            document.querySelectorAll('.tg-chat-existing').forEach(row => {
-                keptTelegramChats.push({
-                    uid: row.dataset.uid,
-                    name: row.querySelector('.tg-chat-name').value.trim()
-                });
-            });
-
-            const newTelegramChats = [];
-            document.querySelectorAll('.tg-chat-new').forEach(row => {
-                newTelegramChats.push({
-                    name: row.querySelector('.tg-chat-name').value.trim(),
-                    chat_id: row.dataset.chatId
-                });
-            });
-
-            // Wichtig: Nur Team-Zeilen aus #teams-container als Teams auslesen (damit Telegram-Zeilen nicht miterfasst werden!)
-            const teamRows = document.querySelectorAll('#teams-container .team-row, .mister-x-row, .hunter-row');
-            const teamsList = [];
-
-            teamRows.forEach(row => {
-                teamsList.push({
-                    team_id: row.querySelector('.t-id').value,
-                    new_name: row.querySelector('.t-new-name').value,
-                    role: row.querySelector('.t-role').value,
-                    pin: row.querySelector('.t-pin').value,
-                    active: row.querySelector('.t-active').checked
-                });
-            });
-
-            const payload = {
-                active_stops_dataset: activeDataset,
-                target_stops: targetStops,
-                max_history: maxHistory,
-                num_bonus_stops: isNaN(numBonusStops) ? 1 : Math.max(0, numBonusStops),
-                auto_calculate_stops: autoCalculateStops,
-                teams_list: teamsList,
-                points_stop_reached: pointsStopReached,
-                points_caught_team: pointsCaughtTeam,
-                points_was_caught: pointsWasCaught,
-                start_time: startTime,
-                end_time: endTime,
-                enable_mid_game_swap: enableSwap,
-                shuffle_stops_on_swap: shuffleOnSwap,
-                auto_approve_stops: autoApproveStops,
-                stop_radius_meters: stopRadiusMeters,
-                enable_geofences: enableGeofences,
-                nextbike_cities: selectedNextbikeCities,
-                share_admin_location: shareAdminLocation,
-                powerup_shop: powerupShopPayload,
-                telegram_enabled: telegramEnabled,
-                vapid_email: vapidEmail,
-                new_telegram_bot_token: newTelegramBotToken,
-                clear_telegram_token: clearTelegramToken,
-                kept_telegram_chats: keptTelegramChats,
-                new_telegram_chats: newTelegramChats
-            };
-
-            fetch(apiUrl('/adminconsole-{{ admin_url }}/settings'), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    if (data.warning) {
-                        alert('Einstellungen erfolgreich gespeichert.\n\n' + data.warning);
-                    } else {
-                        alert('Einstellungen erfolgreich gespeichert.');
-                    }
-                    window.location.href = apiUrl('/adminconsole-' + data.new_admin_url);
-                } else {
-                    alert(data.error || 'Fehler beim Speichern.');
-                }
-            })
-            .catch(err => alert('Netzwerkfehler beim Speichern!'));
-        }
-
-        function resetGame() {
-            if (!confirm('Bist du dir GANZ SICHER?\n\nAlle Teampunktestände, Koordinaten, GPS-Verläufe, konfigurierten Zeiten und der Spielverlauf werden unwiderruflich gelöscht (Teams und Grundeinstellungen bleiben erhalten). Fortfahren?')) {
-                return;
-            }
-
-            fetch('/adminconsole-{{ admin_url }}/reset', { method: 'POST' })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    alert('Das Spiel, alle Koordinaten und die Spielzeiten wurden erfolgreich zurückgesetzt.');
-                    window.location.reload(); // Lädt die Einstellungsseite neu, sodass die leeren Zeitfelder sofort sichtbar sind
-                } else alert(data.error || 'Fehler beim Zurücksetzen!');
-            })
-            .catch(err => alert('Netzwerkfehler beim Zurücksetzen!'));
-        }
-
-        function randomizeRoles() {
-            if (!confirm('Sollen die Rollen wirklich zufällig neu verteilt werden?\n\nDie Änderungen sind sofort aktiv und überschreiben die aktuellen Rollen im Dropdown oben.')) {
-                return;
-            }
-
-            fetch('/adminconsole-{{ admin_url }}/randomize_roles', { method: 'POST' })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    alert('Rollen wurden erfolgreich neu verteilt!');
-                    window.location.reload(); 
-                } else alert(data.error || 'Fehler beim Neuverteilen der Rollen!');
-            })
-            .catch(err => alert('Netzwerkfehler beim Neuverteilen!'));
-        }
-
-        function shuffleStops() {
-            if (!confirm('Sollen die aktuellen Haltestellen wirklich verworfen, neu gewürfelt und die Historie gelöscht werden?')) {
-                return;
-            }
-
-            fetch('/adminconsole-{{ admin_url }}/shuffle_stops', { method: 'POST' })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    alert('Haltestellen wurden erfolgreich neu gewürfelt!');
-                    window.location.href = window.withAppPrefix('/adminconsole-{{ admin_url }}'); 
-                } else alert(data.error || 'Fehler beim Neuwürfeln!');
-            })
-            .catch(err => alert('Netzwerkfehler beim Neuwürfeln!'));
-        }
-
-        function randomizePins() {
-            if (!confirm('Sollen wirklich für alle Teams neue PINs ausgewürfelt werden?\n\nDie Änderungen sind sofort aktiv. Bisherige Team-PINs und Links werden dadurch überschrieben.')) {
-                return;
-            }
-
-            fetch('/adminconsole-{{ admin_url }}/randomize_pins', { method: 'POST' })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    alert('Neue PINs wurden erfolgreich für alle Teams ausgewürfelt!');
-                    window.location.reload(); 
-                } else alert(data.error || 'Fehler beim Auswürfeln der PINs!');
-            })
-            .catch(err => alert('Netzwerkfehler beim Auswürfeln der PINs!'));
-        }
-        function toggleCalculatedFields() {
-            const auto = document.getElementById('auto_calculate_stops').checked;
-            document.getElementById('target_stops').disabled = auto;
-            document.getElementById('max_history').disabled = auto;
-        }
-        document.getElementById('auto_calculate_stops').addEventListener('change', toggleCalculatedFields);
-        window.addEventListener('DOMContentLoaded', toggleCalculatedFields);
-
-        function checkGeofenceAvailability() {
-            const datasetSelect = document.getElementById('active_stops_dataset');
-            if (!datasetSelect) return;
-            const dataset = datasetSelect.value;
-            const toggle = document.getElementById('enable_geofences');
-            const label = document.getElementById('geofence_toggle_label');
-            const help = document.getElementById('geofence_toggle_help');
-            if (!dataset) return;
-
-            fetch('/api/stop_dataset/' + encodeURIComponent(dataset) + '?admin_slug={{ admin_url }}')
-                .then(r => r.json())
-                .then(data => {
-                    const hasOuter = data && Array.isArray(data._geofence_outer) && data._geofence_outer.length >= 3;
-                    const hasExclusion = data && Array.isArray(data._geofence_exclusion) && data._geofence_exclusion.length > 0;
-                    const hasGeofences = hasOuter || hasExclusion;
-
-                    if (!hasGeofences) {
-                        toggle.disabled = true;
-                        toggle.checked = false;
-                        label.style.opacity = '0.5';
-                        label.style.cursor = 'not-allowed';
-                        help.innerHTML = '<span style="color: #666;">ℹ️ Der ausgewählte Datensatz enthält keine Geofences. Erstelle zuerst Begrenzungen im <a href="/adminconsole-{{ admin_url }}/stop_config" style="color: #049EAB; font-weight: bold;">Haltestellen-Editor</a>.</span>';
-                    } else {
-                        toggle.disabled = false;
-                        label.style.opacity = '1';
-                        label.style.cursor = 'pointer';
-                        let parts = [];
-                        if (hasOuter) parts.push('Spielfeldbegrenzung definiert');
-                        if (hasExclusion) parts.push(`${data._geofence_exclusion.length} Sperrzone(n)`);
-                        help.innerHTML = `Überwacht per GPS, ob Teams das Spielfeld verlassen oder Sperrzonen betreten. (${parts.join(', ')})`;
-                    }
-                })
-                .catch(e => {
-                    console.error("Fehler beim Prüfen der Geofence-Verfügbarkeit:", e);
-                });
-        }
-        document.getElementById('active_stops_dataset').addEventListener('change', checkGeofenceAvailability);
-        window.addEventListener('DOMContentLoaded', checkGeofenceAvailability);
-
-        // --- SUBPATH HELPER ---
-        const APP_PREFIX = (typeof window.__APP_PREFIX__ === 'string' ? window.__APP_PREFIX__ : '') || {{ request.script_root | tojson }};
-        function apiUrl(path) {
-            const p = String(APP_PREFIX || '').replace(/\/+$/, '');
-            return p + (path.startsWith('/') ? path : '/' + path);
-        }
-
-        function toggleAdminTraccarBox() {
-            const cb = document.getElementById('share_admin_location');
-            const box = document.getElementById('admin-traccar-box');
-            if (box) box.style.display = cb && cb.checked ? 'block' : 'none';
-        }
-
-        // --- NEXTBIKE STÄDTE-AUSWAHL ---
-        let allNextbikeCities = [];
-        let selectedNextbikeCities = {{ nextbike_cities | tojson | safe }};
-
-        function escapeHtmlSettings(str) {
-            if (str === null || str === undefined) return '';
-            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        }
-
-        function isCitySelected(uid) {
-            return selectedNextbikeCities.some(c => Number(c.uid) === Number(uid));
-        }
-
-        function toggleNextbikeCity(cityObj) {
-            const idx = selectedNextbikeCities.findIndex(c => Number(c.uid) === Number(cityObj.uid));
-            if (idx >= 0) {
-                selectedNextbikeCities.splice(idx, 1);
-            } else {
-                selectedNextbikeCities.push({
-                    uid: Number(cityObj.uid),
-                    name: cityObj.name,
-                    system_name: cityObj.system_name || '',
-                    domain: cityObj.domain || '',
-                    lat: Number(cityObj.lat),
-                    lon: Number(cityObj.lng !== undefined ? cityObj.lng : cityObj.lon)
-                });
-            }
-            renderNextbikeUI();
-        }
-
-        function renderNextbikeChipsAndWarning() {
-            const chipsEl = document.getElementById('nextbike-selected-chips');
-            const warnEl = document.getElementById('nextbike-distance-warning');
-            if (!chipsEl || !warnEl) return;
-
-            if (selectedNextbikeCities.length === 0) {
-                chipsEl.innerHTML = '<span style="color: #666; font-size: 0.85em;"><i>Noch keine Nextbike-Stadt ausgewählt (Nextbike-Layer ist inaktiv).</i></span>';
-                warnEl.style.display = 'none';
-                return;
-            }
-
-            const farCities = [];
-            let chipsHtml = '';
-            selectedNextbikeCities.forEach(c => {
-                const match = allNextbikeCities.find(x => Number(x.uid) === Number(c.uid));
-                const distKm = match ? match.distance_km : null;
-                if (distKm !== null && distKm > 250) {
-                    farCities.push(`${c.name} (${distKm.toFixed(0)} km)`);
-                }
-                const distBadge = distKm !== null ? ` · ${distKm.toFixed(1)} km` : '';
-                chipsHtml += `
-                    <span style="display: inline-flex; align-items: center; gap: 6px; background: #0052A5; color: white; padding: 5px 10px; border-radius: 16px; font-size: 0.85em; font-weight: bold;">
-                        🚲 ${escapeHtmlSettings(c.name)}${distBadge}
-                        <button type="button" onclick="removeNextbikeChip(${Number(c.uid)})" style="background: none; border: none; color: white; cursor: pointer; font-weight: 900; padding: 0 2px; font-size: 1em;">✕</button>
-                    </span>
-                `;
-            });
-            chipsEl.innerHTML = chipsHtml;
-
-            if (farCities.length > 0) {
-                warnEl.style.display = 'block';
-                warnEl.innerHTML = `⚠️ Hinweis: Folgende gewählte Nextbike-Standorte sind weiter als 250 km vom aktuellen Haltestellen-Datensatz entfernt: ${escapeHtmlSettings(farCities.join(', '))}`;
-            } else {
-                warnEl.style.display = 'none';
-            }
-        }
-
-        function removeNextbikeChip(uid) {
-            selectedNextbikeCities = selectedNextbikeCities.filter(c => Number(c.uid) !== Number(uid));
-            renderNextbikeUI();
-        }
-
-        function buildCityCheckboxHtml(city) {
-            const checked = isCitySelected(city.uid) ? 'checked' : '';
-            const distText = (city.distance_km !== undefined) ? `${city.distance_km.toFixed(1).replace('.', ',')} km` : '';
-            const sysText = city.system_name ? ` (${escapeHtmlSettings(city.system_name)})` : '';
-            return `
-                <label style="display: flex; align-items: center; gap: 6px; font-size: 0.88em; padding: 4px 6px; border-radius: 4px; background: #f8fafc; border: 1px solid #e2e8f0; cursor: pointer; margin: 0;">
-                    <input type="checkbox" ${checked} onchange="onNextbikeCheckboxChange(${Number(city.uid)})" style="width: auto; margin: 0;">
-                    <span><b>${escapeHtmlSettings(city.name)}</b>${sysText} – <span style="color:#0052A5; font-weight:bold;">${distText}</span></span>
-                </label>
-            `;
-        }
-
-        function onNextbikeCheckboxChange(uid) {
-            const found = allNextbikeCities.find(c => Number(c.uid) === Number(uid));
-            if (found) toggleNextbikeCity(found);
-        }
-
-        function renderNextbikeUI() {
-            renderNextbikeChipsAndWarning();
-            const nearestEl = document.getElementById('nextbike-nearest-list');
-            if (nearestEl) {
-                if (allNextbikeCities.length === 0) {
-                    nearestEl.innerHTML = '<span style="color:#666; font-size:0.88em;">Keine Nextbike-Daten verfügbar.</span>';
-                } else {
-                    nearestEl.innerHTML = allNextbikeCities.slice(0, 8).map(buildCityCheckboxHtml).join('');
-                }
-            }
-            renderNextbikeSearchResults();
-        }
-
-        function renderNextbikeSearchResults() {
-            const input = document.getElementById('nextbike-search-input');
-            const resEl = document.getElementById('nextbike-search-results');
-            if (!input || !resEl) return;
-            const q = input.value.trim().toLowerCase();
-            if (!q) {
-                resEl.innerHTML = '<span style="color:#777; font-size:0.85em;">Suchbegriff eingeben, um weltweit zu filtern...</span>';
-                return;
-            }
-            const matches = allNextbikeCities.filter(c =>
-                (c.name || '').toLowerCase().includes(q) || (c.system_name || '').toLowerCase().includes(q)
-            ).slice(0, 24);
-            if (matches.length === 0) {
-                resEl.innerHTML = '<span style="color:#777; font-size:0.85em;">Keine passende Stadt gefunden.</span>';
-                return;
-            }
-            resEl.innerHTML = matches.map(buildCityCheckboxHtml).join('');
-        }
-
-        function loadNextbikeCitiesForDataset() {
-            const datasetSelect = document.getElementById('active_stops_dataset');
-            const dataset = datasetSelect ? datasetSelect.value : '';
-            fetch(apiUrl('/api/nextbike/cities?admin_slug={{ admin_url }}&dataset=' + encodeURIComponent(dataset)))
-                .then(r => r.json())
-                .then(data => {
-                    if (data && data.success && Array.isArray(data.cities)) {
-                        allNextbikeCities = data.cities;
-                        renderNextbikeUI();
-                    }
-                })
-                .catch(err => console.error('Nextbike-Städteliste Fehler:', err));
-        }
-
-        document.getElementById('nextbike-search-input').addEventListener('input', renderNextbikeSearchResults);
-        document.getElementById('active_stops_dataset').addEventListener('change', loadNextbikeCitiesForDataset);
-        window.addEventListener('DOMContentLoaded', loadNextbikeCitiesForDataset);
-    </script>
-</body>
-</html>
+{% block scripts %}
+<script>
+window.SETTINGS_CTX = { adminSlug: {{ admin_slug|tojson }} };
+</script>
+<script type="module" src="{{ url_for('static', filename='js/pages/settings.js') }}"></script>
+{% endblock %}

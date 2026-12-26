@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Admin-Konsole – Catch Me{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+{% endblock %}
+
+{% block body %}
+<header class="vcd-header">
+    <div class="vcd-header-left">
+        <div>
+            <h1 class="vcd-header-title">Admin-Konsole</h1>
+            <p class="vcd-header-subtitle">Leitstelle · {{ branding.organization_name }}</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="{{ app_base_path }}/adminconsole-{{ admin_url }}/settings" class="btn btn-sm btn-petrol">⚙️ Einstellungen</a>
+            <a href="{{ app_base_path }}/adminconsole-{{ admin_url }}/stop_config" class="btn btn-sm btn-outline">🗺️ Haltestellen</a>
+            <a href="{{ app_base_path }}/adminconsole-{{ admin_url }}/replay" target="_blank" class="btn btn-sm btn-green">🎬 Live-Replay</a>
+            <a href="{{ app_base_path }}/traccar_debug-{{ admin_url }}" class="btn btn-sm btn-dark">🛰️ Diagnose</a>
+        </div>
+    </div>
+    {% if logos.header %}
+    <div class="vcd-logo-frame">
+        <img src="{{ logos.header }}" alt="{{ branding.organization_name }}" class="vcd-logo-img">
+    </div>
+    {% endif %}
+</header>
+
+<div class="vcd-timer-bar" id="admin-timer">Timer wird synchronisiert...</div>
+
+<main class="vcd-container">
+    <!-- 1. Ausstehende Anfragen -->
+    <div class="vcd-card vcd-card--orange">
+        <div class="vcd-card-header">
+            <h2 style="color:var(--vcd-orange);">Ausstehende Anfragen (<span id="pending-count">{{ pending_requests|length }}</span>)</h2>
+        </div>
+        <div id="pending-list">
+            <div style="color:var(--vcd-ink-muted);">Lade Anfragen...</div>
+        </div>
+    </div>
+
+    <!-- 2. Leitstellen-Grid: Live-Karte & Team-Status -->
+    <div class="admin-grid">
+        <div>
+            <div class="vcd-card">
+                <div class="vcd-card-header">
+                    <h2>Live-Karte</h2>
+                    <span class="badge badge-petrol">{{ phase | upper }}</span>
+                </div>
+                <div id="admin-map" style="height:500px;width:100%;border:1px solid var(--vcd-border);"></div>
+            </div>
+
+            <!-- Einklappbare Manuelle Eingriffe -->
+            <details class="vcd-accordion vcd-accordion--orange">
+                <summary>🔧 Manuelle Eingriffe (Haltestelle, Fang, Punktekorrektur)</summary>
+                <div class="vcd-accordion-body">
+                    <h4 style="margin-bottom:8px;">Haltestelle zuweisen / austauschen</h4>
+                    <div class="form-row" style="margin-bottom:16px;">
+                        <div class="form-group" style="margin:0;">
+                            <label class="form-label" for="assign-stop-select">Aktive Haltestelle</label>
+                            <select id="assign-stop-select">
+                                {% for name in active_stops|sort %}
+                                <option value="{{ name }}">{{ name }}</option>
+                                {% else %}
+                                <option value="">-- Keine aktiven Haltestellen --</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label class="form-label" for="assign-team-select">Team (optional)</label>
+                            <select id="assign-team-select">
+                                <option value="">-- Kein Team (Neutral) --</option>
+                                {% for t in teams %}
+                                <option value="{{ t.id }}">{{ t.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <button type="button" id="btn-manual-stop" class="btn btn-sm btn-petrol" style="margin-bottom:20px;">Haltestelle austauschen</button>
+
+                    <hr style="border:none;border-top:1px solid var(--vcd-border);margin:16px 0;">
+
+                    <h4 style="margin-bottom:8px;">Fang manuell eintragen</h4>
+                    <div class="form-row" style="margin-bottom:12px;">
+                        <div class="form-group" style="margin:0;">
+                            <label class="form-label" for="hunter-select">Fänger</label>
+                            <select id="hunter-select">
+                                {% for t in teams %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label class="form-label" for="prey-select">Läufer (Gefangen)</label>
+                            <select id="prey-select">
+                                {% for t in teams %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <button type="button" id="btn-manual-catch" class="btn btn-sm btn-orange" style="margin-bottom:20px;">Fang speichern</button>
+
+                    <hr style="border:none;border-top:1px solid var(--vcd-border);margin:16px 0;">
+
+                    <h4 style="margin-bottom:8px;">Echte manuelle Punktekorrektur</h4>
+                    <div class="form-row" style="margin-bottom:12px;">
+                        <div class="form-group" style="margin:0;">
+                            <label class="form-label" for="manual-points-team">Team</label>
+                            <select id="manual-points-team">
+                                {% for t in teams %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label class="form-label" for="manual-points-value">Punkte (+ / -)</label>
+                            <input type="number" id="manual-points-value" value="0" step="0.5">
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label class="form-label" for="manual-points-reason">Begründung (optional)</label>
+                            <input type="text" id="manual-points-reason" placeholder="z. B. Regelverstoß / Korrektur">
+                        </div>
+                    </div>
+                    <button type="button" id="btn-manual-points" class="btn btn-sm btn-dark">Korrektur buchen</button>
+                </div>
+            </details>
+
+            <!-- Einklappbare Zugangslinks -->
+            <details class="vcd-accordion">
+                <summary>🔑 Geheime Team-Zugangslinks ({{ team_urls|length }})</summary>
+                <div class="vcd-accordion-body">
+                    {% for t_name, url in team_urls.items() %}
+                    <div class="url-row">
+                        <b>{{ t_name }}</b>
+                        <input type="text" readonly value="{{ url }}" id="url-{{ loop.index }}" style="font-family:monospace;font-size:0.84rem;">
+                        <button type="button" class="btn btn-sm btn-neutral" data-copy-target="url-{{ loop.index }}">Kopieren</button>
+                        <a href="{{ url }}" target="_blank" rel="noopener" class="btn btn-sm btn-petrol">Öffnen</a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </details>
+        </div>
+
+        <!-- Rechte Spalte: Rangliste & Team-Status -->
+        <div>
+            <div class="vcd-card vcd-card--green">
+                <div class="vcd-card-header">
+                    <h2>Rangliste &amp; Team-Status</h2>
+                </div>
+                <div id="admin-leaderboard-list">
+                    <div style="color:var(--vcd-ink-muted);">Lade Team-Status...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Aktions-Historie (Einklappbar, standardmäßig offen) -->
+    <details class="vcd-accordion" open>
+        <summary>
+            <span>📜 Aktions-Historie</span>
+            <span id="history-total-count" class="badge badge-petrol">0 Einträge</span>
+        </summary>
+        <div class="vcd-accordion-body" style="padding:0;">
+            <div class="table-wrap">
+                <table class="vcd-table">
+                    <thead>
+                        <tr>
+                            <th>Aktion &amp; Zeitstempel</th>
+                            <th style="width:130px;text-align:right;">Verwaltung</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-table-body"></tbody>
+                </table>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-top:1px solid var(--vcd-border);background:var(--vcd-petrol-5);flex-wrap:wrap;gap:10px;">
+                <div style="display:flex;gap:8px;">
+                    <button type="button" id="btn-history-prev" class="btn btn-sm btn-petrol">« Vorherige</button>
+                    <button type="button" id="btn-history-next" class="btn btn-sm btn-petrol">Nächste »</button>
+                </div>
+                <span id="history-page-info" style="font-weight:700;font-size:0.86rem;">Seite 1</span>
+            </div>
+        </div>
+    </details>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+    window.__ADMIN_CONFIG__ = {
+        adminSlug: {{ admin_url | tojson }},
+        nowTime: {{ now_time | tojson }},
+        startTime: {{ start_time | tojson }},
+        endTime: {{ end_time | tojson }},
+        midTime: {{ mid_time | tojson }},
+        enableSwap: {{ enable_swap | tojson }},
+        pointsStopReached: {{ points_stop_reached | tojson }},
+        nextbikeEnabled: {{ nextbike_enabled | tojson }},
+        initialLogs: {{ action_log | tojson }}
+    };
+</script>
+<script type="module" src="{{ app_base_path }}/static/js/pages/admin.js"></script>
+{% endblock %}

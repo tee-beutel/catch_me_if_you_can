@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Haltestellen- &amp; Geofence-Editor – Catch Me{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.css">
+{% endblock %}
+
+{% block body %}
+<div class="editor-shell">
+    <header class="vcd-header">
+        <div class="vcd-header-left">
+            <a href="{{ app_base_path }}/adminconsole-{{ admin_url }}/settings" class="btn btn-sm btn-outline">← Einstellungen</a>
+            <h1 class="vcd-header-title">Haltestellen- &amp; Geofence-Editor</h1>
+        </div>
+        {% if logos.header %}
+        <div class="vcd-logo-frame">
+            <img src="{{ logos.header }}" alt="{{ branding.organization_name }}" class="vcd-logo-img">
+        </div>
+        {% endif %}
+    </header>
+
+    <div class="editor-split">
+        <div class="editor-map-col">
+            <div id="editor-map"></div>
+            <div class="map-legend-box">
+                <b style="color:var(--vcd-petrol);">Legende:</b><br>
+                ⭐ Orange: Wertigkeit &gt; 1<br>
+                ● Petrol: Wertigkeit = 1<br>
+                ⚠️ Grau-Petrol: Wertigkeit &lt; 1<br>
+                🔍 GTFS-Suchtreffer · 🔄 Alternative
+            </div>
+        </div>
+
+        <aside class="editor-sidebar">
+            <details class="vcd-accordion" open>
+                <summary>📁 Datensatz-Verwaltung (<span id="stops-counter">0</span> Haltestellen)</summary>
+                <div class="vcd-accordion-body">
+                    <div class="form-group">
+                        <label class="form-label" for="dataset-select">Datensatz laden</label>
+                        <select id="dataset-select"></select>
+                    </div>
+                    <div style="display:flex;gap:8px;margin-bottom:12px;">
+                        <input type="text" id="new-dataset-name" placeholder="Neuer Datensatz (z. B. Stadt.json)">
+                        <button type="button" id="btn-create-dataset" class="btn btn-sm btn-green">Neu</button>
+                    </div>
+                    <input type="text" id="filter-stops-input" placeholder="Haltestellen filtern...">
+                    <div id="stops-list" class="editor-stops-list"></div>
+                </div>
+            </details>
+
+            <details class="vcd-accordion vcd-accordion--orange">
+                <summary>⬡ Spielfeld &amp; Sperrzonen (Geofencing)</summary>
+                <div class="vcd-accordion-body">
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                        <button type="button" id="btn-draw-outer" class="btn btn-sm btn-petrol" style="flex:1;">Spielfeld zeichnen</button>
+                        <button type="button" id="btn-draw-exclusion" class="btn btn-sm btn-orange" style="flex:1;">Sperrzone zeichnen</button>
+                    </div>
+                    <div id="geofence-action-hint" class="vcd-callout" style="display:none;font-size:0.84rem;"></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:0.86rem;">
+                        <span>Spielfeldbegrenzung: <span id="outer-status-text">Nicht definiert</span></span>
+                        <button type="button" id="btn-delete-outer" class="btn btn-sm btn-danger" style="display:none;">Löschen</button>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.86rem;">
+                        <span>Sperrzonen: <span id="exclusion-count-text">0 definiert</span></span>
+                        <button type="button" id="btn-delete-all-exclusion" class="btn btn-sm btn-danger" style="display:none;">Alle löschen</button>
+                    </div>
+                </div>
+            </details>
+
+            <div class="vcd-card" style="padding:16px;">
+                <h3 id="form-title" style="margin-bottom:10px;">Haltestelle anlegen</h3>
+                <div class="form-group">
+                    <label class="form-label" for="input-stadt">Stadt (nur für GTFS-Suche)</label>
+                    <input type="text" id="input-stadt" placeholder="z. B. Braunschweig">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="input-stadtteil">Stadtteil</label>
+                        <input type="text" id="input-stadtteil" placeholder="z. B. Innenstadt">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="input-name">Haltestellenname</label>
+                        <input type="text" id="input-name" placeholder="z. B. Rathaus">
+                    </div>
+                </div>
+                <div class="vcd-callout" style="padding:8px 10px;font-size:0.84rem;">Key: <code id="preview-key">—</code></div>
+
+                <div class="form-row">
+                    <div class="form-group"><label class="form-label" for="input-factor">Faktor</label><input type="number" id="input-factor" step="0.5" value="1.0" min="0"></div>
+                    <div class="form-group"><label class="form-label" for="input-lat">Lat</label><input type="number" id="input-lat" step="any"></div>
+                    <div class="form-group"><label class="form-label" for="input-lon">Lon</label><input type="number" id="input-lon" step="any"></div>
+                </div>
+                <button type="button" id="btn-search-gtfs" class="btn btn-sm btn-outline btn-block" style="margin-bottom:12px;">🔍 In GTFS suchen</button>
+
+                <details class="vcd-accordion" id="alt-accordion">
+                    <summary>🔄 Alternativ-Haltestelle (optional)</summary>
+                    <div class="vcd-accordion-body">
+                        <label class="check-row" style="margin-bottom:10px;">
+                            <input type="checkbox" id="input-alt-enabled">
+                            <span><b>Alternative aktivieren</b></span>
+                        </label>
+                        <div class="form-group">
+                            <label class="form-label" for="input-alt-name">Name der Alternative</label>
+                            <input type="text" id="input-alt-name" placeholder="z. B. Schloss">
+                            <div class="form-help">Alt-Key: <code id="preview-alt-key">—</code></div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group"><label class="form-label" for="input-alt-factor">Faktor</label><input type="number" id="input-alt-factor" step="0.5" value="1.0" min="0"></div>
+                            <div class="form-group"><label class="form-label" for="input-alt-lat">Lat (Alt)</label><input type="number" id="input-alt-lat" step="any"></div>
+                            <div class="form-group"><label class="form-label" for="input-alt-lon">Lon (Alt)</label><input type="number" id="input-alt-lon" step="any"></div>
+                        </div>
+                        <button type="button" id="btn-search-gtfs-alt" class="btn btn-sm btn-outline btn-block">🔍 In GTFS suchen (Alt)</button>
+                    </div>
+                </details>
+
+                <div style="display:flex;gap:8px;margin-top:12px;">
+                    <button type="button" id="btn-apply-stop" class="btn btn-green" style="flex:2;">✓ Übernehmen</button>
+                    <button type="button" id="btn-clear-form" class="btn btn-neutral" style="flex:1;">Leeren</button>
+                </div>
+            </div>
+
+            <button type="button" id="btn-save-server" class="btn btn-petrol btn-lg btn-block">💾 Datensatz auf Server speichern</button>
+            <div id="save-status-indicator" style="text-align:center;margin-top:8px;font-size:0.84rem;"></div>
+        </aside>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.min.js"></script>
+<script>
+    window.__EDITOR_CONFIG__ = {
+        adminSlug: {{ admin_url | tojson }},
+        pointsStopReached: {{ points_stop_reached | tojson }}
+    };
+</script>
+<script type="module" src="{{ app_base_path }}/static/js/pages/stop_config.js"></script>
+{% endblock %}

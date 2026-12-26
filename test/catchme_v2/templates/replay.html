@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Spiel-Replay – Catch Me{% endblock %}
+{% block viewport_extra %}, maximum-scale=1.0, user-scalable=no{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
+{% block body %}
+<div class="replay-shell">
+    <header class="vcd-header">
+        <div class="vcd-header-left">
+            <a href="{{ app_base_path }}/{% if is_admin %}adminconsole-{{ admin_url }}{% endif %}" class="btn btn-sm btn-outline">← Zurück</a>
+            <h1 class="vcd-header-title">
+                Spiel-Replay
+                <span class="badge {% if phase == 'game' %}badge-catcher{% else %}badge-petrol{% endif %}">{{ phase | upper }}</span>
+            </h1>
+        </div>
+        {% if logos.header %}
+        <div class="vcd-logo-frame">
+            <img src="{{ logos.header }}" alt="{{ branding.organization_name }}" class="vcd-logo-img">
+        </div>
+        {% endif %}
+    </header>
+
+    <div class="replay-stage">
+        <div id="replay-map"></div>
+        <div id="replay-toast-stack" class="replay-toast-stack"></div>
+
+        <div id="loading-overlay" class="team-map-overlay">
+            <div class="vcd-card" style="padding:20px 28px;">
+                <b style="color:var(--vcd-petrol);">Lade Replay-Daten...</b>
+            </div>
+        </div>
+
+        <div class="replay-controls">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:0.84rem;color:var(--vcd-ink-muted);">
+                <span id="start-time-label">--:--</span>
+                <b id="current-time-label" style="font-family:var(--font-slab);font-size:1.1rem;color:var(--vcd-petrol-dark);">Replay wird geladen...</b>
+                <span id="end-time-label">--:--</span>
+            </div>
+
+            <input type="range" id="time-slider" class="replay-slider" min="0" max="100" value="0" step="1000" disabled>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                    <button type="button" id="btn-to-start" class="btn btn-sm btn-dark">⏮</button>
+                    <button type="button" id="btn-back-30" class="btn btn-sm btn-dark">-30s</button>
+                    <button type="button" id="btn-play-pause" class="btn btn-sm btn-petrol">▶ Play</button>
+                    <button type="button" id="btn-fwd-30" class="btn btn-sm btn-dark">+30s</button>
+                    <button type="button" id="btn-to-end" class="btn btn-sm btn-dark">⏭</button>
+                    {% if is_admin %}
+                    <button type="button" id="btn-live" class="btn btn-sm btn-neutral">🔴 LIVE</button>
+                    {% endif %}
+                </div>
+                <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                    {% for spd in [1, 5, 20, 50, 100, 200] %}
+                    <button type="button" class="btn btn-sm {% if spd == 5 %}btn-petrol{% else %}btn-outline{% endif %}" data-speed="{{ spd }}">{{ spd }}x</button>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="replay-legend-row" id="team-legend-row"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    window.__REPLAY_CONFIG__ = {
+        isAdmin: {{ is_admin | tojson }},
+        adminSlug: {{ admin_url | tojson }},
+        phase: {{ phase | tojson }},
+        pointsStopReached: {{ points_stop_reached | tojson }}
+    };
+</script>
+<script type="module" src="{{ app_base_path }}/static/js/pages/replay.js"></script>
+{% endblock %}

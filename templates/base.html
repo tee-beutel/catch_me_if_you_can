@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="script-root" content="{{ request.script_root }}">
+    <title>{% block title %}Catch Me If You Can — {{ branding.organization_name }}{% endblock %}</title>
+    {% if branding.logo_app_icon %}
+    <link rel="icon" href="{{ url_for('static', filename=branding.logo_app_icon) }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename=branding.logo_app_icon) }}">
+    {% endif %}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@700&family=Roboto+Slab:wght@400;700&family=Roboto:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/vcd-tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}vcd-dot-bg{% endblock %}">
+    {% block body %}{% endblock %}
+    <div id="vcd-toast-container" class="vcd-toast-container"></div>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

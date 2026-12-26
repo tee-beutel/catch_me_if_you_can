@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}System-Diagnose &amp; Monitoring – Catch Me{% endblock %}
+{% block body_class %}debug-theme{% endblock %}
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block body %}
+<header class="vcd-header">
+    <div class="vcd-header-left">
+        <a href="{{ app_base_path }}/adminconsole-{{ admin_url }}" class="btn btn-sm btn-petrol">← Admin-Konsole</a>
+        <div>
+            <h1 class="vcd-header-title">🛰️ System-Diagnose &amp; API-Monitoring</h1>
+            <p class="vcd-header-subtitle">Traccar · Nextbike API · Web Push · Powerups · Worker · Hardware</p>
+        </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <span id="st-last-update" class="debug-code">Lade...</span>
+        <button type="button" id="btn-refresh-now" class="btn btn-sm btn-neutral">🔄 Aktualisieren</button>
+        {% if logos.header_dark %}
+        <div class="vcd-logo-frame">
+            <img src="{{ logos.header_dark }}" alt="{{ branding.organization_name }}" class="vcd-logo-img" style="height:36px;">
+        </div>
+        {% endif %}
+    </div>
+</header>
+
+<main class="vcd-container">
+    <div class="debug-grid">
+        <!-- 1. Traccar API & Prozess -->
+        <details class="debug-card" open>
+            <summary>1. Traccar Server &amp; GPS-Eingang</summary>
+            <div class="debug-card-body">
+                <div class="debug-kv-row"><span>Traccar API (8082)</span><span id="st-api" class="badge">Prüfe...</span></div>
+                <div class="debug-kv-row"><span>OsmAnd Port (5055)</span><span id="st-osmand" class="badge">Prüfe...</span></div>
+                <div class="debug-kv-row"><span>Java-Prozess</span><span id="st-proc" class="badge">Prüfe...</span></div>
+                <div class="debug-kv-row"><span>Java / JAR / XML / H2</span><span style="display:flex;gap:4px;"><span id="st-java" class="badge">-</span><span id="st-jar" class="badge">-</span><span id="st-xml" class="badge">-</span><span id="st-db" class="badge">-</span></span></div>
+                <div class="debug-kv-row"><span>API-User / Geräte</span><span><span id="st-user" class="debug-code">-</span> · <b id="st-dev-count">0</b> Geräte</span></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
+                    <button type="button" id="btn-force-sync" class="btn btn-sm btn-petrol">🔁 Sync</button>
+                    <button type="button" id="btn-restart-services" class="btn btn-sm btn-orange">🔄 Neustart</button>
+                    <button type="button" id="btn-hard-reset" class="btn btn-sm btn-danger">🧨 H2 Hard-Reset</button>
+                    <button type="button" id="btn-run-update" class="btn btn-sm btn-neutral">📥 update.py</button>
+                </div>
+                <div id="update-console-container" style="display:none;margin-top:12px;background:#080E18;border:1px solid #334155;padding:10px;">
+                    <pre id="update-console-output" style="margin:0;font-size:0.78rem;white-space:pre-wrap;max-height:220px;overflow:auto;"></pre>
+                </div>
+            </div>
+        </details>
+
+        <!-- 2. Nextbike Live-API Monitor -->
+        <details class="debug-card" open>
+            <summary>
+                <span>2. 🚲 Nextbike Live-API Monitor</span>
+                <span id="nb-status" class="badge">Prüfe...</span>
+            </summary>
+            <div class="debug-card-body">
+                <div class="debug-kv-row"><span>Städteliste (12h Cache)</span><span id="nb-cities-cache" class="debug-code">-</span></div>
+                <div class="debug-kv-row"><span>Metriken</span><span id="nb-metrics" style="font-size:0.8rem;text-align:right;">-</span></div>
+                <div class="debug-kv-row"><span>Letzter Fehler</span><span id="nb-last-error" style="font-size:0.8rem;">-</span></div>
+                <div id="nb-live-table" class="table-wrap" style="margin-top:10px;"></div>
+                <div style="display:flex;gap:8px;margin-top:12px;">
+                    <button type="button" id="btn-test-nextbike" class="btn btn-sm btn-green" style="flex:1;">🔍 Live-Test ausführen</button>
+                    <button type="button" id="btn-clear-nextbike-cache" class="btn btn-sm btn-neutral">Cache leeren</button>
+                </div>
+            </div>
+        </details>
+
+        <!-- 3. Web-Push (VAPID) & Telegram Monitor -->
+        <details class="debug-card" open>
+            <summary>3. 🔔 Web-Push (VAPID) &amp; Telegram</summary>
+            <div class="debug-card-body">
+                <div class="debug-kv-row"><span>VAPID Status</span><span id="push-vapid-badge" class="badge">-</span></div>
+                <div class="debug-kv-row"><span>VAPID Subject</span><span id="push-subject" class="debug-code">-</span></div>
+                <div class="debug-kv-row"><span>Aktive Push-Abos</span><span id="push-subs">-</span></div>
+                <div class="debug-kv-row"><span>Push-Statistik</span><span id="push-stats" style="font-size:0.8rem;">-</span></div>
+                <div class="debug-kv-row"><span>Letzter Push-Fehler</span><span id="push-last-err" style="font-size:0.8rem;color:#94A3B8;">-</span></div>
+                <hr style="border:none;border-top:1px solid #24344D;margin:10px 0;">
+                <div class="debug-kv-row"><span>Telegram Bot</span><span id="tg-status-badge" class="badge">-</span></div>
+                <div class="debug-kv-row"><span>Details</span><span id="tg-info" style="font-size:0.8rem;">-</span></div>
+                <div class="debug-kv-row"><span>Letzter TG-Fehler</span><span id="tg-last-err" style="font-size:0.8rem;color:#94A3B8;">-</span></div>
+            </div>
+        </details>
+
+        <!-- 4. Powerups, Spiel-DB & Background-Worker -->
+        <details class="debug-card" open>
+            <summary>4. ⚡ Powerups, DB &amp; Worker-Health</summary>
+            <div class="debug-card-body">
+                <div class="debug-kv-row"><span>game.db / Phase</span><span><span id="st-gamedb" class="badge">-</span> <b id="st-phase" style="margin-left:6px;">-</b></span></div>
+                <div class="debug-kv-row"><span>Teams &amp; Datensatz</span><span id="st-teams" style="font-size:0.82rem;">-</span></div>
+                <div class="debug-kv-row"><span>Datensätze</span><span id="st-records" style="font-size:0.8rem;">-</span></div>
+                <div class="debug-kv-row"><span>Laufzeit</span><span id="st-threads" class="debug-code">-</span></div>
+                <hr style="border:none;border-top:1px solid #24344D;margin:10px 0;">
+                <div class="debug-kv-row"><span>Powerup-Shop</span><span id="pu-shop-badge" class="badge">-</span></div>
+                <div class="debug-kv-row"><span>Statistik</span><span id="pu-counts" style="font-size:0.82rem;">-</span></div>
+                <div id="pu-active-list" style="margin:6px 0 10px;"></div>
+                <hr style="border:none;border-top:1px solid #24344D;margin:10px 0;">
+                <b style="font-size:0.84rem;color:var(--vcd-petrol-70);">Background-Worker Heartbeats:</b>
+                <div id="workers-list" style="margin-top:6px;"></div>
+            </div>
+        </details>
+
+        <!-- 5. Hardware & Graphen -->
+        <details class="debug-card" open>
+            <summary>5. 🖥️ Hardware &amp; System-Metriken</summary>
+            <div class="debug-card-body">
+                <div class="debug-kv-row"><span>Host / OS</span><span id="st-node" style="font-size:0.82rem;">-</span></div>
+                <div class="debug-kv-row"><span>CPU / RAM / Disk</span><span style="display:flex;gap:4px;flex-wrap:wrap;"><span id="st-cpu" class="badge">-</span><span id="st-ram" class="badge">-</span><span id="st-disk" class="badge">-</span></span></div>
+                <div class="debug-kv-row"><span>Netzwerk</span><span id="st-wlan">-</span></div>
+
+                <div style="margin-top:10px;">
+                    <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:#94A3B8;"><span>CPU Verlauf</span><span id="chart-cpu-val">-</span></div>
+                    <div class="debug-chart-box"><canvas id="cpuChart"></canvas></div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:#94A3B8;"><span>RAM Verlauf</span><span id="chart-ram-val">-</span></div>
+                    <div class="debug-chart-box"><canvas id="ramChart"></canvas></div>
+                </div>
+
+                <details class="debug-card" style="margin-top:8px;">
+                    <summary style="font-size:0.85rem;padding:8px 12px;">Netzwerk-Traffic &amp; Sensoren</summary>
+                    <div class="debug-card-body" style="padding:10px 12px;font-size:0.82rem;">
+                        <div id="content-net" style="margin-bottom:8px;"></div>
+                        <div id="content-temps"></div>
+                    </div>
+                </details>
+
+                <details class="debug-card" style="margin-top:8px;">
+                    <summary style="font-size:0.85rem;padding:8px 12px;">Top Prozesse (RAM / CPU)</summary>
+                    <div class="debug-card-body" style="padding:10px 12px;">
+                        <div style="display:flex;gap:6px;margin-bottom:8px;">
+                            <button type="button" id="btn-proc-ram" class="btn btn-sm btn-petrol">Nach RAM</button>
+                            <button type="button" id="btn-proc-cpu" class="btn btn-sm btn-neutral">Nach CPU</button>
+                        </div>
+                        <div id="content-procs" class="table-wrap"></div>
+                    </div>
+                </details>
+            </div>
+        </details>
+
+        <!-- 6. URL- & Subpfad-Routing + Granulare Debug-Logs -->
+        <details class="debug-card">
+            <summary>6. 🌐 URL-Subpfad &amp; Debug-Logs (8 Kategorien)</summary>
+            <div class="debug-card-body">
+                <div class="debug-kv-row"><span>Proxy-Prefix</span><span id="url-det-hdr" class="debug-code">-</span></div>
+                <div class="debug-kv-row"><span>Website-URL</span><span id="url-det-base" class="debug-code" style="word-break:break-all;">-</span></div>
+                <div class="debug-kv-row"><span>Positions-URL</span><span id="url-det-pos" class="debug-code" style="word-break:break-all;">-</span></div>
+
+                <div class="form-group" style="margin-top:10px;">
+                    <label class="form-label" style="color:#CBD5E1;" for="cfg-base-mode">Subpfad-Modus</label>
+                    <select id="cfg-base-mode">
+                        <option value="auto">Automatisch (X-Forwarded-Prefix / Root)</option>
+                        <option value="manual">Manuell</option>
+                    </select>
+                </div>
+                <div id="cfg-base-manual-wrap" class="form-group" style="display:none;">
+                    <input type="text" id="cfg-base-path" placeholder="/catchme oder /">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" style="color:#CBD5E1;" for="cfg-pos-mode">Traccar-Positions-Modus</label>
+                    <select id="cfg-pos-mode">
+                        <option value="auto">Automatisch (&lt;Website&gt;/position)</option>
+                        <option value="manual">Manuell</option>
+                    </select>
+                </div>
+                <div id="cfg-pos-manual-wrap" class="form-group" style="display:none;">
+                    <input type="text" id="cfg-pos-target" placeholder="/catchme/position oder :5055">
+                </div>
+                <button type="button" id="btn-save-url-cfg" class="btn btn-sm btn-green btn-block" style="margin-bottom:16px;">💾 URL-Pfade speichern</button>
+
+                <hr style="border:none;border-top:1px solid #24344D;margin:12px 0;">
+                <b style="font-size:0.84rem;color:var(--vcd-petrol-70);display:block;margin-bottom:8px;">Debug-Log-Kategorien (log.json):</b>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.82rem;margin-bottom:12px;">
+                    {% for cat, label in [
+                        ('traccar_api', 'Traccar API'),
+                        ('gps_background_worker', 'GPS Worker'),
+                        ('requests', 'HTTP Requests'),
+                        ('game_actions', 'Spielaktionen'),
+                        ('server_status', 'Server-Metriken'),
+                        ('nextbike_api', 'Nextbike API'),
+                        ('web_push', 'Web Push'),
+                        ('powerups', 'Powerups')
+                    ] %}
+                    <label class="check-row" style="color:#E2E8F0;">
+                        <input type="checkbox" id="log-cb-{{ cat }}">
+                        <span>{{ label }} <small id="log-cnt-{{ cat }}" style="color:#94A3B8;">(0)</small></span>
+                    </label>
+                    {% endfor %}
+                </div>
+                <div style="display:flex;gap:8px;">
+                    <a href="{{ app_base_path }}/api/traccar_debug/{{ admin_url }}/download_log" class="btn btn-sm btn-petrol" style="flex:1;">📥 Download log.json</a>
+                    <button type="button" id="btn-clear-log" class="btn btn-sm btn-danger">Leeren</button>
+                </div>
+            </div>
+        </details>
+    </div>
+
+    <!-- Einklappbare Detail-Tabellen -->
+    <div class="debug-grid">
+        <details class="debug-card">
+            <summary>Registrierte Geräte in Traccar</summary>
+            <div class="debug-card-body">
+                <div id="devices-container" class="table-wrap"></div>
+            </div>
+        </details>
+
+        <details class="debug-card">
+            <summary>Letzte GPS-Webhooks (/api/traccar)</summary>
+            <div class="debug-card-body">
+                <div id="webhooks-container" class="table-wrap"></div>
+            </div>
+        </details>
+    </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.__DEBUG_CONFIG__ = { adminSlug: {{ admin_url | tojson }} };
+</script>
+<script type="module" src="{{ app_base_path }}/static/js/pages/debug.js"></script>
+{% endblock %}

@@ -1,0 +1,470 @@
+{% extends "base.html" %}
+{% block title %}Spiel-Einstellungen – Catch Me{% endblock %}
+
+{% block body %}
+<header class="vcd-header">
+    <div class="vcd-header-left">
+        <a href="{{ app_base_path }}/adminconsole-{{ admin_url }}" class="btn btn-sm btn-outline">← Admin-Konsole</a>
+        <div>
+            <h1 class="vcd-header-title">Spiel-Einstellungen</h1>
+            <p class="vcd-header-subtitle">Konfiguration, Logos, Teams &amp; Integrationen</p>
+        </div>
+    </div>
+    {% if logos.header %}
+    <div class="vcd-logo-frame">
+        <img src="{{ logos.header }}" alt="{{ branding.organization_name }}" class="vcd-logo-img">
+    </div>
+    {% endif %}
+</header>
+
+<main class="vcd-container" style="padding-bottom:96px;">
+    <nav class="vcd-tabs" role="tablist">
+        <button type="button" class="vcd-tab-btn is-active" data-tab="schedule">1. Zeitplan &amp; Punkte</button>
+        <button type="button" class="vcd-tab-btn" data-tab="field">2. Spielfeld &amp; GPS</button>
+        <button type="button" class="vcd-tab-btn" data-tab="teams">3. Teams</button>
+        <button type="button" class="vcd-tab-btn" data-tab="nextbike">4. Nextbike</button>
+        <button type="button" class="vcd-tab-btn" data-tab="powerups">5. Powerup-Shop</button>
+        <button type="button" class="vcd-tab-btn" data-tab="logos">6. Logos &amp; Design</button>
+        <button type="button" class="vcd-tab-btn" data-tab="notify">7. Push &amp; Telegram</button>
+        <button type="button" class="vcd-tab-btn" data-tab="danger" style="color:var(--vcd-orange);">8. Gefahrenzone</button>
+    </nav>
+
+    <!-- TAB 1: ZEITPLAN & PUNKTE -->
+    <section class="vcd-tab-panel is-active vcd-card" id="panel-schedule" style="border-top:none;">
+        <h2>Zeitplan &amp; Spielphasen</h2>
+        <div class="form-row">
+            <div class="form-group">
+                <label class="form-label" for="start_time">Startzeit</label>
+                <input type="datetime-local" id="start_time" value="{{ config.start_time }}">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="end_time">Endzeit</label>
+                <input type="datetime-local" id="end_time" value="{{ config.end_time }}">
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="check-row">
+                <input type="checkbox" id="enable_mid_game_swap" {% if config.get('enable_mid_game_swap', True) %}checked{% endif %}>
+                <span><b>Automatischen Rollentausch (Halbzeit) aktivieren</b></span>
+            </label>
+        </div>
+        <div class="form-group" style="margin-left:28px;">
+            <label class="check-row">
+                <input type="checkbox" id="shuffle_stops_on_swap" {% if config.get('shuffle_stops_on_swap', True) %}checked{% endif %}>
+                <span>Beim Rollentausch aktive Haltestellen neu auswürfeln</span>
+            </label>
+        </div>
+
+        <hr style="border:none;border-top:2px solid var(--vcd-petrol-10);margin:24px 0;">
+
+        <h2>Punkteverteilung</h2>
+        <div class="form-row">
+            <div class="form-group">
+                <label class="form-label" for="points_stop_reached">Haltestelle erreicht (Basis)</label>
+                <input type="number" id="points_stop_reached" value="{{ config.points_stop_reached }}">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="bonus_stop_extra_points">Bonushaltestelle Extra</label>
+                <input type="number" id="bonus_stop_extra_points" value="{{ config.get('bonus_stop_extra_points', 2) }}" min="0">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="points_caught_team">Team gefangen (Fänger)</label>
+                <input type="number" id="points_caught_team" value="{{ config.points_caught_team }}">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="points_was_caught">Gefangen worden (Läufer)</label>
+                <input type="number" id="points_was_caught" value="{{ config.points_was_caught }}">
+            </div>
+        </div>
+    </section>
+
+    <!-- TAB 2: SPIELFELD & GPS -->
+    <section class="vcd-tab-panel vcd-card" id="panel-field" style="border-top:none;">
+        <h2>Haltestellen-Datensatz &amp; Geofencing</h2>
+        <div class="vcd-callout">
+            <div class="form-group" style="margin-bottom:10px;">
+                <label class="form-label" for="active_stops_dataset">Aktiver Haltestellen-Datensatz</label>
+                <select id="active_stops_dataset">
+                    {% for ds in available_datasets %}
+                    <option value="{{ ds }}" {% if ds == active_stops_dataset %}selected{% endif %}>{{ ds }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <a href="{{ app_base_path }}/adminconsole-{{ admin_url }}/stop_config" class="btn btn-sm btn-petrol">🗺️ Haltestellen- &amp; Geofence-Editor öffnen</a>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label class="form-label" for="target_stops">Gleichzeitig aktive Haltestellen</label>
+                <input type="number" id="target_stops" value="{{ config.target_stops }}" min="1">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="max_history">Historien-Limit</label>
+                <input type="number" id="max_history" value="{{ config.max_history }}" min="0">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="num_bonus_stops">Anzahl Bonushaltestellen</label>
+                <input type="number" id="num_bonus_stops" value="{{ config.get('num_bonus_stops', 1) }}" min="0">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="check-row">
+                <input type="checkbox" id="auto_calculate_stops" {% if config.get('auto_calculate_stops', True) %}checked{% endif %}>
+                <span><b>Aktive Haltestellen &amp; Historie automatisch aus Teamanzahl berechnen</b></span>
+            </label>
+        </div>
+
+        <div class="vcd-callout vcd-callout--green">
+            <label class="check-row" style="margin-bottom:8px;">
+                <input type="checkbox" id="enable_geofences" {% if config.get('enable_geofences', False) %}checked{% endif %}>
+                <span><b>Geofencing-Regeln aktivieren (Spielfeldbegrenzung &amp; Sperrzonen)</b></span>
+            </label>
+            <div class="form-help" id="geofence_toggle_help" style="margin-left:28px;">Prüfe Datensatz...</div>
+        </div>
+
+        <div class="vcd-callout">
+            <label class="check-row" style="margin-bottom:10px;">
+                <input type="checkbox" id="auto_approve_stops" {% if config.get('auto_approve_stops', False) %}checked{% endif %}>
+                <span><b>Erreichte Haltestellen automatisch per GPS (Traccar) gutschreiben</b></span>
+            </label>
+            <div style="margin-left:28px;max-width:260px;">
+                <label class="form-label" for="stop_radius_meters">Prüfradius (Meter)</label>
+                <input type="number" id="stop_radius_meters" value="{{ config.get('stop_radius_meters', 75) }}" min="5" step="5">
+            </div>
+        </div>
+
+        <details class="vcd-accordion vcd-accordion--orange">
+            <summary>👑 Admin-GPS-Tracking („Catch the Admin“)</summary>
+            <div class="vcd-accordion-body">
+                <label class="check-row" style="margin-bottom:10px;">
+                    <input type="checkbox" id="share_admin_location" {% if config.get('share_admin_location', False) %}checked{% endif %}>
+                    <span><b>Admin-Standort während des Spiels teilen</b></span>
+                </label>
+                <div id="admin-traccar-box" style="display:none;">
+                    <div class="form-help" style="margin-bottom:8px;">Admin Traccar-ID: <code>{{ admin_traccar_slug }}</code> · Server: <code>{{ traccar_position_url }}</code></div>
+                    <a href="org.traccar.client://config?url={{ traccar_position_url }}&id={{ admin_traccar_slug }}&accuracy=high&distance=5&heartbeat=10&stopDetection=true" class="btn btn-sm btn-green">⚙ Admin-Tracker in Traccar einrichten</a>
+                </div>
+            </div>
+        </details>
+    </section>
+
+    <!-- TAB 3: TEAMS -->
+    <section class="vcd-tab-panel vcd-card" id="panel-teams" style="border-top:none;">
+        <div class="vcd-card-header">
+            <h2>Team-Verwaltung</h2>
+            <button type="button" id="btn-add-team" class="btn btn-sm btn-green">+ Team hinzufügen</button>
+        </div>
+        <div id="teams-container">
+            {% for team_id, data in sorted_teams %}
+            <div class="team-edit-row">
+                <b>{{ team_id }}</b>
+                <input type="hidden" class="t-id" value="{{ team_id }}">
+                <input type="text" class="t-new-name" value="{{ data.display_name }}" placeholder="Teamname">
+                <select class="t-role">
+                    <option value="keine" {% if data.role == 'keine' %}selected{% endif %}>Keine</option>
+                    <option value="läufer" {% if data.role == 'läufer' %}selected{% endif %}>Läufer</option>
+                    <option value="fänger" {% if data.role == 'fänger' %}selected{% endif %}>Fänger</option>
+                </select>
+                <input type="text" class="t-pin" value="{{ data.pin }}" placeholder="PIN">
+                <label class="check-row" style="margin:0;">
+                    <input type="checkbox" class="t-active" {% if not data.deactivated %}checked{% endif %}>
+                    <span>Aktiv</span>
+                </label>
+                <button type="button" class="btn btn-sm btn-danger" onclick="this.parentElement.remove();">✕</button>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- TAB 4: NEXTBIKE -->
+    <section class="vcd-tab-panel vcd-card" id="panel-nextbike" style="border-top:none;">
+        <h2>🚲 Nextbike-Integration</h2>
+        <div id="nextbike-selected-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;"></div>
+        <div id="nextbike-distance-warning" class="vcd-callout vcd-callout--orange" style="display:none;"></div>
+
+        <details class="vcd-accordion vcd-accordion--nextbike" open>
+            <summary>Nächstgelegene Nextbike-Standorte (Top 8 zum Datensatz)</summary>
+            <div class="vcd-accordion-body">
+                <div id="nextbike-nearest-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;">
+                    <span class="form-help">Lade Nextbike-Städte...</span>
+                </div>
+            </div>
+        </details>
+
+        <details class="vcd-accordion vcd-accordion--nextbike">
+            <summary>Weltweit nach weiteren Nextbike-Städten suchen</summary>
+            <div class="vcd-accordion-body">
+                <div class="form-group">
+                    <input type="text" id="nextbike-search-input" placeholder="Stadt oder Systemname eingeben (z. B. Berlin, Hannover, Koblenz)...">
+                </div>
+                <div id="nextbike-search-results" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;max-height:240px;overflow-y:auto;"></div>
+            </div>
+        </details>
+    </section>
+
+    <!-- TAB 5: POWERUP-SHOP (Jedes Powerup einklappbar!) -->
+    <section class="vcd-tab-panel vcd-card" id="panel-powerups" style="border-top:none;">
+        <h2>⚡ Powerup-Shop (Fänger)</h2>
+        <div class="form-group">
+            <label class="check-row">
+                <input type="checkbox" id="powerup_shop_enabled" {% if powerup_shop.get('enabled', True) %}checked{% endif %}>
+                <span><b>Powerup-Shop für Fänger global aktivieren</b></span>
+            </label>
+        </div>
+
+        <div class="form-row" style="margin-bottom:18px;">
+            <div class="form-group">
+                <label class="form-label" for="pu_token_interval_sec">Token-Intervall (Sek.)</label>
+                <input type="number" id="pu_token_interval_sec" value="{{ powerup_shop.get('token_interval_sec', 60) }}" min="5">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="pu_start_offset_min">Start-Offset (Min.)</label>
+                <input type="number" id="pu_start_offset_min" value="{{ powerup_shop.get('start_offset_min', 0) }}" min="0">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="pu_starting_tokens">Startguthaben</label>
+                <input type="number" id="pu_starting_tokens" value="{{ powerup_shop.get('starting_tokens', 0) }}" min="0">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="pu_endgame_lock_min">Endspiel-Sperre (Min.)</label>
+                <input type="number" id="pu_endgame_lock_min" value="{{ powerup_shop.get('endgame_lock_min', 5) }}" min="0">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="pu_limit_scope">Limit-Geltung</label>
+                <select id="pu_limit_scope">
+                    <option value="per_phase" {% if powerup_shop.get('limit_scope', 'per_phase') == 'per_phase' %}selected{% endif %}>Pro Fänger-Phase</option>
+                    <option value="per_game" {% if powerup_shop.get('limit_scope', 'per_phase') == 'per_game' %}selected{% endif %}>Pro Spiel</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="pu_halftime_behavior">Halbzeit-Verhalten</label>
+                <select id="pu_halftime_behavior">
+                    <option value="freeze" {% if powerup_shop.get('halftime_behavior', 'freeze') == 'freeze' %}selected{% endif %}>Tokens behalten</option>
+                    <option value="reset" {% if powerup_shop.get('halftime_behavior', 'freeze') == 'reset' %}selected{% endif %}>Tokens zurücksetzen</option>
+                </select>
+            </div>
+        </div>
+
+        <h3 style="margin-bottom:10px;">Powerup-Katalog (zum Konfigurieren aufklappen)</h3>
+        {% for p_key, p_cfg in powerup_shop.catalog.items() %}
+        <details class="vcd-accordion vcd-accordion--orange powerup-cfg-card" data-key="{{ p_key }}">
+            <summary>
+                <span>{{ p_cfg.name }} <code style="font-size:0.78rem;color:var(--vcd-ink-muted);">({{ p_key }})</code></span>
+                <span class="badge badge-token">{{ p_cfg.cost }} T</span>
+            </summary>
+            <div class="vcd-accordion-body">
+                <p class="form-help" style="margin-top:0;margin-bottom:10px;">{{ p_cfg.description }}</p>
+                <div class="form-group">
+                    <label class="check-row">
+                        <input type="checkbox" class="pu-enabled" {% if p_cfg.get('enabled', True) %}checked{% endif %}>
+                        <span><b>Dieses Powerup aktivieren</b></span>
+                    </label>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label class="form-label">Kosten (Tokens)</label><input type="number" class="pu-cost" value="{{ p_cfg.cost }}" min="0"></div>
+                    {% if p_key == 'catch_admin' %}
+                    <div class="form-group"><label class="form-label">Min. Tokens</label><input type="number" class="pu-min-cost" value="{{ p_cfg.get('min_cost', 5) }}" min="1"></div>
+                    <div class="form-group"><label class="form-label">Max. Tokens</label><input type="number" class="pu-max-cost" value="{{ p_cfg.get('max_cost', 60) }}" min="1"></div>
+                    {% endif %}
+                    <div class="form-group"><label class="form-label">Dauer (Min.)</label><input type="number" class="pu-duration" value="{{ p_cfg.duration_min }}" min="0"></div>
+                    <div class="form-group"><label class="form-label">Cooldown (Min.)</label><input type="number" class="pu-cooldown" value="{{ p_cfg.cooldown_min }}" min="0"></div>
+                    <div class="form-group"><label class="form-label">Limit (0=∞)</label><input type="number" class="pu-limit" value="{{ p_cfg.limit }}" min="0"></div>
+                    <div class="form-group"><label class="form-label">Endspiel-Sperre</label><input type="number" class="pu-endgame-lock" value="{{ p_cfg.endgame_lock_min }}" min="0"></div>
+                    {% if p_key in ('bounty', 'catch_admin') %}
+                    <div class="form-group"><label class="form-label">Extrapunkte</label><input type="number" class="pu-extra-points" value="{{ p_cfg.get('extra_points', 3) }}" min="0"></div>
+                    {% endif %}
+                </div>
+            </div>
+        </details>
+        {% endfor %}
+    </section>
+
+    <!-- TAB 6: DYNAMISCHE LOGOS & VERBANDS-BRANDING -->
+    <section class="vcd-tab-panel vcd-card" id="panel-logos" style="border-top:none;">
+        <div class="vcd-card-header">
+            <h2>Logos &amp; Verbands-Branding</h2>
+            <button type="button" id="btn-refresh-logos" class="btn btn-sm btn-outline">🔄 Ordner static/logos/ neu einlesen</button>
+        </div>
+        <p class="form-help" style="margin-top:0;margin-bottom:16px;">
+            Lege beliebige Verbandslogos (PNG, SVG, JPG, WEBP) direkt in den Server-Ordner <code>static/logos/</code> oder lade sie hier hoch. Weise sie anschließend den einzelnen Bereichen zu – ideal für verschiedene VCD-Kreisverbände.
+        </p>
+
+        <div class="logo-slot-grid">
+            <div class="logo-slot-card">
+                <label class="form-label" for="logo_slot_startpage">Startseite (Hero-Logo)</label>
+                <div class="logo-preview-stage">
+                    <img id="logo_preview_startpage" src="{{ resolved_logos.startpage }}" alt="Vorschau Startseite">
+                </div>
+                <select id="logo_slot_startpage">
+                    {% for l in available_logos %}
+                    <option value="{{ l.filename }}" {% if l.filename == resolved_logos.startpage_filename %}selected{% endif %}>{{ l.filename }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="logo-slot-card">
+                <label class="form-label" for="logo_slot_header">Kopfzeile (Helle Seiten: Admin, Team, Regeln)</label>
+                <div class="logo-preview-stage">
+                    <img id="logo_preview_header" src="{{ resolved_logos.header }}" alt="Vorschau Header">
+                </div>
+                <select id="logo_slot_header">
+                    {% for l in available_logos %}
+                    <option value="{{ l.filename }}" {% if l.filename == resolved_logos.header_filename %}selected{% endif %}>{{ l.filename }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="logo-slot-card">
+                <label class="form-label" for="logo_slot_header_dark">Dunkle Kopfzeile (Diagnose / Dark Theme)</label>
+                <div class="logo-preview-stage logo-preview-stage--dark">
+                    <img id="logo_preview_header_dark" src="{{ resolved_logos.header_dark }}" alt="Vorschau Header Dunkel">
+                </div>
+                <select id="logo_slot_header_dark">
+                    {% for l in available_logos %}
+                    <option value="{{ l.filename }}" {% if l.filename == resolved_logos.header_dark_filename %}selected{% endif %}>{{ l.filename }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="logo-slot-card">
+                <label class="form-label" for="logo_slot_pwa_icon">PWA-App-Icon &amp; Push-Badge</label>
+                <div class="logo-preview-stage">
+                    <img id="logo_preview_pwa_icon" src="{{ resolved_logos.pwa_icon }}" alt="Vorschau PWA">
+                </div>
+                <select id="logo_slot_pwa_icon">
+                    {% for l in available_logos %}
+                    <option value="{{ l.filename }}" {% if l.filename == resolved_logos.pwa_icon_filename %}selected{% endif %}>{{ l.filename }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <details class="vcd-accordion">
+            <summary>📁 Logo hochladen &amp; Dateien in static/logos/ verwalten</summary>
+            <div class="vcd-accordion-body">
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+                    <input type="file" id="logo-upload-input" accept=".png,.svg,.jpg,.jpeg,.webp" style="flex:1;min-width:220px;">
+                    <button type="button" id="btn-upload-logo" class="btn btn-sm btn-green">Logo hochladen</button>
+                </div>
+                <div id="logo-folder-gallery" class="logo-gallery"></div>
+            </div>
+        </details>
+
+        <details class="vcd-accordion" open>
+            <summary>🏛️ Verbands- &amp; Kontaktangaben (für Titel &amp; Datenschutz)</summary>
+            <div class="vcd-accordion-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="branding_org_name">Verbands- / Veranstaltername</label>
+                        <input type="text" id="branding_org_name" value="{{ config.branding.organization_name }}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="branding_contact_name">Verantwortliche Person</label>
+                        <input type="text" id="branding_contact_name" value="{{ config.branding.contact_name }}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="branding_contact_email">Kontakt-E-Mail</label>
+                        <input type="email" id="branding_contact_email" value="{{ config.branding.contact_email }}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="branding_area_hint">Spielgebiet (Kurzbezeichnung)</label>
+                        <input type="text" id="branding_area_hint" value="{{ config.branding.game_area_hint }}">
+                    </div>
+                </div>
+            </div>
+        </details>
+    </section>
+
+    <!-- TAB 7: PUSH & TELEGRAM -->
+    <section class="vcd-tab-panel vcd-card" id="panel-notify" style="border-top:none;">
+        <h2>🔔 Web-Push (VAPID)</h2>
+        <div class="form-group">
+            <label class="form-label" for="vapid_email">Kontakt-E-Mail für Web-Push (VAPID Subject)</label>
+            <input type="email" id="vapid_email" value="{{ config.get('vapid_email', '') }}" placeholder="z. B. tim.beutling@vcd-bs.de">
+            <div class="form-help">Echte Domain erforderlich (kein <code>.local</code> oder <code>localhost</code>, sonst lehnt Apple Push ab).</div>
+        </div>
+
+        <hr style="border:none;border-top:2px solid var(--vcd-petrol-10);margin:24px 0;">
+
+        <h2>✈️ Telegram-Benachrichtigungen</h2>
+        <div class="form-group">
+            <label class="check-row">
+                <input type="checkbox" id="telegram_enabled" {% if config.get('telegram_enabled', False) %}checked{% endif %}>
+                <span><b>Telegram-Benachrichtigungen aktivieren</b></span>
+            </label>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="new_telegram_bot_token">Bot-Token</label>
+            <div id="saved-token-box" style="display:{% if has_telegram_token %}flex{% else %}none{% endif %};justify-content:space-between;align-items:center;padding:8px 12px;background:var(--vcd-petrol-5);border:1px solid var(--vcd-border);margin-bottom:8px;">
+                <span>🔒 Gespeichert: <code>{{ masked_telegram_token }}</code></span>
+                <button type="button" id="btn-clear-tg-token" class="btn btn-sm btn-danger">Entfernen</button>
+            </div>
+            <input type="password" id="new_telegram_bot_token" autocomplete="new-password" placeholder="Leer lassen zum Behalten oder neues Token eingeben">
+            <input type="hidden" id="clear_telegram_token" value="false">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Empfänger (Chat-IDs)</label>
+            <div id="telegram-chats-list" style="margin-bottom:10px;">
+                {% for chat in masked_telegram_chats %}
+                <div class="tg-chat-existing" data-uid="{{ chat.uid }}" style="display:grid;grid-template-columns:1.5fr 1fr auto;gap:8px;margin-bottom:8px;align-items:center;">
+                    <input type="text" class="tg-chat-name" value="{{ chat.name }}">
+                    <span class="debug-code" style="text-align:center;padding:8px;">ID: {{ chat.masked_id }}</span>
+                    <button type="button" class="btn btn-sm btn-danger" onclick="this.parentElement.remove();">Entfernen</button>
+                </div>
+                {% endfor %}
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;">
+                <input type="text" id="add_tg_chat_name" placeholder="Name (z. B. Spielleitung)">
+                <input type="text" id="add_tg_chat_id" placeholder="Chat-ID">
+                <button type="button" id="btn-add-tg-chat" class="btn btn-sm btn-petrol">+ Hinzufügen</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- TAB 8: GEFAHRENZONE -->
+    <section class="vcd-tab-panel vcd-card vcd-card--danger" id="panel-danger" style="border-top:none;">
+        <h2 style="color:var(--vcd-danger);">Gefahrenzone &amp; Sofort-Aktionen</h2>
+        <div class="vcd-callout vcd-callout--danger">
+            Diese Aktionen wirken sofort auf die Datenbank – auch ohne Klick auf „Einstellungen speichern“.
+        </div>
+        <div style="display:grid;gap:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border:1px solid var(--vcd-border);">
+                <div><b>Spiel komplett zurücksetzen</b><div class="form-help">Löscht Punkte, GPS-Verläufe, Logs, Powerups &amp; Zeiten (Teams, Logos &amp; Einstellungen bleiben).</div></div>
+                <button type="button" id="btn-danger-reset" class="btn btn-sm btn-danger">Zurücksetzen</button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border:1px solid var(--vcd-border);">
+                <div><b>Rollen zufällig neu auslosen</b><div class="form-help">Verteilt Läufer/Fänger zufällig an alle aktiven Teams.</div></div>
+                <button type="button" id="btn-danger-roles" class="btn btn-sm btn-orange">Rollen auslosen</button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border:1px solid var(--vcd-border);">
+                <div><b>Aktive Haltestellen neu würfeln</b><div class="form-help">Ersetzt alle aktiven Haltestellen und leert die Haltestellen-Historie.</div></div>
+                <button type="button" id="btn-danger-stops" class="btn btn-sm btn-orange">Neu würfeln</button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border:1px solid var(--vcd-border);">
+                <div><b>Neue PINs für alle Teams auswürfeln</b><div class="form-help">Generiert neue 4-stellige Zufalls-PINs &amp; aktualisiert Team-Links/Traccar.</div></div>
+                <button type="button" id="btn-danger-pins" class="btn btn-sm btn-orange">PINs auswürfeln</button>
+            </div>
+        </div>
+    </section>
+</main>
+
+<div class="settings-sticky-bar">
+    <a href="{{ app_base_path }}/adminconsole-{{ admin_url }}" class="btn btn-neutral">Abbrechen</a>
+    <button type="button" id="btn-save-settings" class="btn btn-petrol btn-lg">💾 Alle Einstellungen speichern</button>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.__SETTINGS_CONFIG__ = {
+        adminSlug: {{ admin_url | tojson }},
+        initialDataset: {{ active_stops_dataset | tojson }},
+        nextbikeCities: {{ nextbike_cities | tojson }},
+        availableLogos: {{ available_logos | tojson }}
+    };
+</script>
+<script type="module" src="{{ app_base_path }}/static/js/pages/settings.js"></script>
+{% endblock %}

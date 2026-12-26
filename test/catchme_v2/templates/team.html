@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+{% block title %}{{ team_name }} – Catch Me{% endblock %}
+{% block viewport_extra %}, maximum-scale=1.0, user-scalable=no{% endblock %}
+{% block head_meta %}
+<link rel="manifest" href="{{ app_base_path }}/team/{{ slug }}/manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+{% endblock %}
+
+{% block body %}
+{% if is_deactivated %}
+<div style="position:fixed;inset:0;background:rgba(15,23,42,0.9);z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;">
+    <div class="vcd-card vcd-card--orange" style="max-width:420px;text-align:center;">
+        <h2 style="color:var(--vcd-orange);">Team deaktiviert</h2>
+        <p style="margin:0;">Dieses Team wurde von der Spielleitung deaktiviert. Melde dich bei Fragen direkt beim Admin.</p>
+    </div>
+</div>
+{% endif %}
+
+<div class="team-shell">
+    <!-- Kompakter VCD Topbar -->
+    <header class="team-topbar">
+        <div class="team-topbar-info">
+            <h1 class="team-topbar-name">{{ team_name }}</h1>
+            <span class="badge role-{{ role }}">{{ role }}</span>
+            {% if enable_swap and phase in ['pre_game', 'game'] and not roles_swapped and next_role != 'keine' %}
+            <span style="font-size:0.74rem;color:var(--vcd-ink-muted);text-transform:uppercase;">(Danach: {{ next_role }})</span>
+            {% endif %}
+        </div>
+        {% if logos.header %}
+        <img src="{{ logos.header }}" alt="{{ branding.organization_name }}" style="height:30px;width:auto;max-width:130px;object-fit:contain;">
+        {% endif %}
+    </header>
+
+    <div class="vcd-timer-bar" id="top-timer">Zeit wird synchronisiert...</div>
+
+    <!-- Warn- & Alarm-Leisten -->
+    <div class="team-alerts-stack">
+        <div id="gps-warning-banner" class="team-alert-banner" style="display:none;"></div>
+        <div id="geofence-warning-banner" class="team-alert-banner" style="display:none;background:var(--vcd-danger);color:#fff;">
+            ⚠️ SPIELFELD VERLASSEN ODER SPERRZONE BETRETEN! Bitte sofort zurückkehren!
+        </div>
+        <div id="powerup-alarm-container"></div>
+    </div>
+
+    {% if phase == 'finished' %}
+        {% set top_score = leaderboard[0].score if leaderboard|length > 0 else 0 %}
+        {% set winners = [] %}
+        {% for entry in leaderboard %}
+            {% if entry.score == top_score %}{% set _ = winners.append(entry.display_name) %}{% endif %}
+        {% endfor %}
+        <div style="background:var(--vcd-green-10);border-bottom:3px solid var(--vcd-green);padding:12px 16px;text-align:center;flex-shrink:0;">
+            <b style="color:var(--vcd-petrol-dark);">🏆 Spiel beendet! Sieger ({{ top_score }} Pkt.):</b>
+            <span style="font-family:var(--font-slab);font-weight:700;color:var(--vcd-orange);margin-left:6px;">{{ winners | join(' & ') }}</span>
+        </div>
+    {% endif %}
+
+    <!-- Vollbild-Karte + 4-Tab-Drawer -->
+    <div class="team-map-stage">
+        <div id="team-map"></div>
+
+        {% if phase == 'finished' %}
+        <div class="team-map-overlay">
+            <div class="vcd-card" style="max-width:360px;">
+                <h3 style="margin-bottom:8px;">Spiel beendet</h3>
+                <p style="margin:0 0 12px 0;color:var(--vcd-ink-muted);">Die Live-Karte ist nach Spielende geschlossen. Das komplette Replay steht bereit.</p>
+                <a href="{{ app_base_path }}/replay" class="btn btn-petrol btn-block">🎬 Komplettes Replay öffnen</a>
+            </div>
+        </div>
+        {% endif %}
+
+        <section class="team-drawer is-open" id="team-drawer">
+            <div class="team-drawer-handle" id="drawer-handle">
+                <span id="drawer-handle-label">Menü zuklappen ▾</span>
+                {% if role == 'fänger' and powerup_shop_enabled %}
+                <span class="badge badge-token" id="token-balance-pill">🪙 0 Tokens</span>
+                {% endif %}
+            </div>
+
+            <nav class="team-drawer-tabs {% if not (role == 'fänger' and powerup_shop_enabled) %}is-3col{% endif %}">
+                <button type="button" class="team-drawer-tab is-active" data-tab="actions">1. Aktionen</button>
+                {% if role == 'fänger' and powerup_shop_enabled %}
+                <button type="button" class="team-drawer-tab" data-tab="shop">2. Shop <span id="shop-tab-tokens"></span></button>
+                {% endif %}
+                <button type="button" class="team-drawer-tab" data-tab="stand">Stand &amp; Log</button>
+                <button type="button" class="team-drawer-tab" data-tab="setup">Setup</button>
+            </nav>
+
+            <div class="team-drawer-body">
+                <!-- TAB 1: AKTIONEN -->
+                <div class="vcd-tab-panel drawer-tab-panel is-active" id="tab-actions">
+                    {% if phase == 'post_game' %}
+                    <div class="vcd-callout vcd-callout--orange">Spielzeit abgelaufen – Nachträge sind noch wenige Minuten möglich.</div>
+                    {% elif phase != 'game' %}
+                    <div class="vcd-callout">Spiel läuft aktuell nicht (Read-Only Modus).</div>
+                    {% endif %}
+
+                    <div id="opponent-pending-catches" style="display:none;margin-bottom:14px;"></div>
+
+                    {% if role == 'läufer' %}
+                        {% if phase in ['pre_game', 'game', 'post_game'] %}
+                        <div class="vcd-card vcd-card--green" style="padding:16px;">
+                            <h3 style="margin-bottom:8px;">Haltestelle melden</h3>
+                            <p class="form-help" style="margin-top:0;margin-bottom:10px;">Tipp: Du kannst Haltestellen auch direkt auf der Karte antippen.</p>
+                            <div class="form-group">
+                                <select id="stop-select" {% if phase == 'pre_game' %}disabled{% endif %}>
+                                    <option value="">-- Haltestelle auswählen --</option>
+                                </select>
+                            </div>
+                            <button type="button" id="btn-claim-stop" class="btn btn-green btn-block" {% if phase == 'pre_game' %}disabled{% endif %}>
+                                {% if phase == 'pre_game' %}Ab Spielstart eintragbar{% else %}Haltestelle melden{% endif %}
+                            </button>
+                        </div>
+                        {% endif %}
+
+                        <div class="vcd-card vcd-card--orange" style="padding:16px;">
+                            <h3 style="color:var(--vcd-orange);margin-bottom:8px;">Gefangen worden?</h3>
+                            <div class="form-group">
+                                <select id="caught-by-select" {% if phase not in ['game', 'post_game'] %}disabled{% endif %}>
+                                    <option value="">-- Von welchem Fänger-Team? --</option>
+                                    {% for t in faenger_teams %}
+                                    <option value="{{ t.id }}">{{ t.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <button type="button" id="btn-report-catch-runner" class="btn btn-orange btn-block" {% if phase not in ['game', 'post_game'] %}disabled{% endif %}>Wir wurden gefangen</button>
+                        </div>
+
+                    {% elif role == 'fänger' %}
+                        <div class="vcd-callout vcd-callout--orange">
+                            <b>Jagd-Modus:</b> Ab 5 Minuten vor Spielstart seht ihr alle Läufer live auf der Karte. Tippt auf einen Läufer-Marker oder nutzt das Formular unten.
+                        </div>
+                        <div class="vcd-card vcd-card--orange" style="padding:16px;">
+                            <h3 style="color:var(--vcd-orange);margin-bottom:8px;">Team gefangen melden</h3>
+                            <div class="form-group">
+                                <select id="caught-team-select" {% if phase not in ['game', 'post_game'] %}disabled{% endif %}>
+                                    <option value="">-- Welches Läufer-Team habt ihr erwischt? --</option>
+                                    {% for t in laeufer_teams %}
+                                    <option value="{{ t.id }}">{{ t.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <button type="button" id="btn-report-catch-catcher" class="btn btn-orange btn-block" {% if phase not in ['game', 'post_game'] %}disabled{% endif %}>Fang melden</button>
+                        </div>
+                    {% else %}
+                        <div class="vcd-callout">
+                            <b>Noch keine Rolle zugewiesen.</b> Eure Rolle wird 30 Minuten vor Spielbeginn automatisch ausgelost.
+                        </div>
+                    {% endif %}
+
+                    <div id="my-pending-requests" style="display:none;margin-top:14px;"></div>
+                </div>
+
+                <!-- TAB 2: POWERUP-SHOP (NUR FÄNGER) -->
+                {% if role == 'fänger' and powerup_shop_enabled %}
+                <div class="vcd-tab-panel drawer-tab-panel" id="tab-shop">
+                    <div id="active-powerups-panel" style="margin-bottom:12px;"></div>
+                    <p class="form-help" style="margin-top:0;margin-bottom:10px;">
+                        Tippe auf ein Powerup, um Details und Kaufoptionen auszuklappen.
+                    </p>
+                    <div id="powerup-shop-catalog">
+                        <div class="form-help">Shop wird geladen...</div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- TAB 3: RANGLISTE & LOG -->
+                <div class="vcd-tab-panel drawer-tab-panel" id="tab-stand">
+                    <h3 style="margin-bottom:10px;">Rangliste</h3>
+                    <div class="table-wrap" style="margin-bottom:20px;">
+                        <table class="vcd-table">
+                            <thead>
+                                <tr><th style="width:55px;">#</th><th>Team</th><th style="width:80px;">Punkte</th></tr>
+                            </thead>
+                            <tbody id="team-leaderboard-tbody"></tbody>
+                        </table>
+                    </div>
+
+                    <details class="vcd-accordion" open>
+                        <summary>Eure letzten Aktionen</summary>
+                        <div class="vcd-accordion-body" style="padding:0;">
+                            <div id="team-log-list" class="ticker-list" style="border:none;"></div>
+                        </div>
+                    </details>
+                </div>
+
+                <!-- TAB 4: SETUP, PUSH, TRACCAR & PROFIL (Einklappbar!) -->
+                <div class="vcd-tab-panel drawer-tab-panel" id="tab-setup">
+                    <details class="vcd-accordion" open>
+                        <summary>
+                            <span>🔔 Browser-Benachrichtigungen (Web Push)</span>
+                            <span id="push-status-badge" class="badge">Deaktiviert</span>
+                        </summary>
+                        <div class="vcd-accordion-body">
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                                <button type="button" id="btn-enable-push" class="btn btn-sm btn-green" style="flex:1;">Benachrichtigungen aktivieren</button>
+                                <button type="button" id="btn-test-push" class="btn btn-sm btn-petrol">Test senden</button>
+                            </div>
+
+                            <details class="vcd-accordion" style="margin-bottom:12px;">
+                                <summary style="padding:8px 12px;font-size:0.84rem;">iPhone / iPad Hinweis (iOS 16.4+)</summary>
+                                <div class="vcd-accordion-body" style="padding:10px 12px;font-size:0.83rem;">
+                                    1. Seite in <b>Safari</b> öffnen.<br>
+                                    2. <b>Teilen → Zum Home-Bildschirm</b> antippen.<br>
+                                    3. App über das Home-Icon starten und Push aktivieren.
+                                </div>
+                            </details>
+
+                            <div style="display:flex;flex-direction:column;gap:8px;font-size:0.86rem;">
+                                <b style="color:var(--vcd-petrol-dark);">Benachrichtigungs-Filter:</b>
+                                <label class="check-row"><input type="checkbox" class="push-pref-cb" data-pref="powerup_alarms" {% if push_preferences.powerup_alarms %}checked{% endif %}><span>Powerup-Alarme (Zwangsausstieg, Plattfuß, Kopfgeld)</span></label>
+                                <label class="check-row"><input type="checkbox" class="push-pref-cb" data-pref="catch_events" {% if push_preferences.catch_events %}checked{% endif %}><span>Fang-Meldungen &amp; Bestätigungsanfragen</span></label>
+                                <label class="check-row"><input type="checkbox" class="push-pref-cb" data-pref="stop_events" {% if push_preferences.stop_events %}checked{% endif %}><span>Andere Teams erreichen Haltestellen</span></label>
+                                <label class="check-row"><input type="checkbox" class="push-pref-cb" data-pref="bonus_stops" {% if push_preferences.bonus_stops %}checked{% endif %}><span>Bonus-Haltestellen geändert</span></label>
+                                <label class="check-row"><input type="checkbox" class="push-pref-cb" data-pref="phase_role_changes" {% if push_preferences.phase_role_changes %}checked{% endif %}><span>Spielphasen &amp; Halbzeit-Rollentausch</span></label>
+                                <label class="check-row"><input type="checkbox" class="push-pref-cb" data-pref="gps_geofence_warnings" {% if push_preferences.gps_geofence_warnings %}checked{% endif %}><span>GPS- &amp; Geofence-Warnungen</span></label>
+                            </div>
+                        </div>
+                    </details>
+
+                    <details class="vcd-accordion vcd-accordion--green">
+                        <summary>🛰️ Traccar GPS-Setup (Pflicht)</summary>
+                        <div class="vcd-accordion-body">
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                                <a href="https://play.google.com/store/apps/details?id=org.traccar.client" target="_blank" rel="noopener" class="btn btn-sm btn-dark" style="flex:1;">Android App</a>
+                                <a href="https://apps.apple.com/app/traccar-client/id843156974" target="_blank" rel="noopener" class="btn btn-sm btn-dark" style="flex:1;">iOS App</a>
+                            </div>
+                            <a href="org.traccar.client://config?url={{ traccar_position_url }}&id={{ slug }}&accuracy=high&distance=5&heartbeat=10&stopDetection=true" class="btn btn-green btn-block" style="margin-bottom:10px;">
+                                1. Tracker automatisch einrichten
+                            </a>
+                            <div class="vcd-callout vcd-callout--orange" style="font-size:0.84rem;">
+                                <b>2. Wichtig:</b> Standortberechtigung für <i>Traccar Client</i> in den Handy-Einstellungen unbedingt auf <b>„Immer“</b> stellen und Tracking-Schalter anlassen!
+                            </div>
+                            <div class="form-help">
+                                Manuelle Daten: Server <code>{{ traccar_position_url }}</code> · Geräte-ID <code>{{ slug }}</code> · Genauigkeit Hoch · Distanz 5 m · Heartbeat 10 s.
+                            </div>
+                        </div>
+                    </details>
+
+                    <details class="vcd-accordion">
+                        <summary>⚙️ Team-Profil (Name &amp; PIN ändern)</summary>
+                        <div class="vcd-accordion-body">
+                            <div class="form-group">
+                                <label class="form-label" for="edit-team-name">Teamname</label>
+                                <input type="text" id="edit-team-name" value="{{ team_name }}" maxlength="40">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="edit-team-pin">Neue PIN (optional, leer = behalten)</label>
+                                <input type="text" id="edit-team-pin" placeholder="Bisherige PIN beibehalten">
+                                <div class="form-help">Bei neuer PIN ändern sich Team-Link und Traccar-Geräte-ID.</div>
+                            </div>
+                            <button type="button" id="btn-save-profile" class="btn btn-petrol btn-block">Profil speichern</button>
+                        </div>
+                    </details>
+
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+                        <a href="{{ app_base_path }}/rules.html" class="btn btn-outline" style="flex:1;">Spielanleitung</a>
+                        <a href="{{ app_base_path }}/replay" class="btn btn-petrol" style="flex:1;">🎬 Replay</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+    window.__TEAM_CONFIG__ = {
+        slug: {{ slug | tojson }},
+        teamId: {{ team_id | tojson }},
+        teamName: {{ team_name | tojson }},
+        role: {{ role | tojson }},
+        phase: {{ phase | tojson }},
+        nowTime: {{ now_time | tojson }},
+        startTime: {{ start_time | tojson }},
+        endTime: {{ end_time | tojson }},
+        midTime: {{ mid_time | tojson }},
+        enableSwap: {{ enable_swap | tojson }},
+        pointsStopReached: {{ points_stop_reached | tojson }},
+        nextbikeEnabled: {{ nextbike_enabled | tojson }},
+        powerupShopEnabled: {{ powerup_shop_enabled | tojson }},
+        initialLeaderboard: {{ leaderboard | tojson }},
+        initialLog: {{ log | tojson }},
+        initialPending: {{ my_pending_requests | tojson }},
+        initialOpponentCatches: {{ open_opponent_catches | tojson }}
+    };
+</script>
+<script type="module" src="{{ app_base_path }}/static/js/pages/team.js"></script>
+{% endblock %}

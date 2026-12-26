@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Spielregeln – Catch Me If You Can{% endblock %}
+{% block body_class %}vcd-dot-grid{% endblock %}
+
+{% block body %}
+<header class="vcd-header">
+    <div class="vcd-header-left">
+        <a href="{{ app_base_path }}/" class="btn btn-sm btn-outline">← Startseite</a>
+        <div>
+            <h1 class="vcd-header-title">Spielregeln &amp; Datenschutz</h1>
+            <p class="vcd-header-subtitle">{{ branding.organization_name }}</p>
+        </div>
+    </div>
+    {% if logos.header %}
+    <div class="vcd-logo-frame">
+        <img src="{{ logos.header }}" alt="{{ branding.organization_name }}" class="vcd-logo-img">
+    </div>
+    {% endif %}
+</header>
+
+<main class="vcd-container vcd-container--narrow">
+    <div class="vcd-card">
+        <div style="margin-bottom:26px;">
+            <div class="vcd-keyvisual">
+                <div class="vcd-kv-main vcd-kv-main--petrol">Catch me</div>
+                <div class="vcd-kv-sub">if you can – Anleitung</div>
+            </div>
+        </div>
+
+        <p style="font-weight:700;color:var(--vcd-petrol-dark);font-size:1.05rem;">
+            Ein Teil der Teams läuft weg und sammelt Haltestellen, die anderen jagen sie quer durch das ÖPNV-Netz. Alles rund um Standorte, Punkte, Powerups und Fairness auf einen Blick.
+        </p>
+
+        <div class="vcd-callout vcd-callout--green">
+            <b>Aktuelle Punkteverteilung auf diesem Server:</b><br>
+            → <b>Läufer:</b> +{{ config.points_stop_reached }} Punkte (× Haltestellenfaktor), +{{ config.get('bonus_stop_extra_points', 2) }} Extrapunkte für Bonushaltestellen, {{ config.points_was_caught }} Punkte bei Fang.<br>
+            → <b>Fänger:</b> +{{ config.points_caught_team }} Punkte pro Fang (+ ggf. Kopfgeld / Fänger-Mission / Catch the Admin).
+        </div>
+
+        <details class="vcd-accordion" open>
+            <summary>1. Die Catch-Me Web-App &amp; Spielablauf</summary>
+            <div class="vcd-accordion-body">
+                <ul class="vcd-arrow-list">
+                    <li><b>Rollenzuweisung:</b> Eure Startrolle (<b>LÄUFER</b> oder <b>FÄNGER</b>) wird 30 Minuten vor Spielbeginn automatisch zugelost.</li>
+                    {% if config.enable_mid_game_swap %}
+                    <li><b>Halbzeit-Rollentausch:</b> Zur exakten Halbzeit tauschen alle aktiven Teams ihre Rollen.
+                        {% if config.shuffle_stops_on_swap %}Zusätzlich werden alle Zielhaltestellen neu ausgewürfelt.{% endif %}
+                    </li>
+                    {% endif %}
+                    <li><b>4-Tab-Dashboard:</b> Alle Aktionen, der Fänger-Powerup-Shop, Rangliste/Log sowie Traccar- &amp; Push-Setup liegen griffbereit im ausklappbaren Menü unter der Live-Karte.</li>
+                </ul>
+            </div>
+        </details>
+
+        <details class="vcd-accordion">
+            <summary>2. Live-Tracking mit Traccar (Pflicht für alle Teams)</summary>
+            <div class="vcd-accordion-body">
+                <ol class="vcd-step-list">
+                    <li>Installiert den kostenlosen <b>Traccar Client</b> (Android / iOS).</li>
+                    <li>Öffnet euer Team-Dashboard → Tab <b>Setup</b> → <b>Traccar GPS-Setup</b> und tippt auf <b>Tracker automatisch einrichten</b>.</li>
+                    <li>Setzt die Standortberechtigung in den Smartphone-Einstellungen zwingend auf <b>„Immer“</b>, damit das GPS im Hintergrund weiterläuft.</li>
+                    <li>Schaltet den Tracking-Schalter in Traccar dauerhaft ein.</li>
+                </ol>
+            </div>
+        </details>
+
+        <details class="vcd-accordion">
+            <summary>3. Haltestellen ansteuern &amp; Punkte sammeln</summary>
+            <div class="vcd-accordion-body">
+                {% if config.auto_approve_stops %}
+                <p>Das Spiel nutzt die <b>automatische GPS-Freigabe</b> (Radius: <b>{{ config.stop_radius_meters | int }} Meter</b>):</p>
+                <ol class="vcd-step-list">
+                    <li>Meldet die erreichte Haltestelle direkt über die Karte oder das Auswahlmenü.</li>
+                    <li>Das System prüft eure GPS-Daten der letzten 5 Minuten (plus 1 Minute Nachprüfung bei leichtem Versatz). Bei Treffer erfolgt die Gutschrift sofort.</li>
+                    <li><b>Fallback bei GPS-Problemen:</b> Foto vom Haltestellenschild oder Fahrzeugmonitor in die Chatgruppe schicken – die Spielleitung bestätigt manuell.</li>
+                </ol>
+                {% else %}
+                <ol class="vcd-step-list">
+                    <li>Fahrt zur aktiven Zielhaltestelle auf der Karte.</li>
+                    <li>Macht ein Foto vom Haltestellenschild oder der Anzeige im Fahrzeug und sendet es in die gemeinsame Chatgruppe.</li>
+                    <li>Tragt die Haltestelle im Dashboard ein; die Spielleitung gibt die Punkte frei.</li>
+                </ol>
+                {% endif %}
+            </div>
+        </details>
+
+        <details class="vcd-accordion vcd-accordion--orange">
+            <summary>4. Fangen, Spielfeld &amp; erlaubte Verkehrsmittel</summary>
+            <div class="vcd-accordion-body">
+                <ul class="vcd-arrow-list">
+                    <li><b>Fang melden:</b> Eine Berührung eines Läufer-Teammitglieds zählt als Fang. Beide Teams melden/bestätigen den Fang in der App.</li>
+                    <li><b>Wartezeit nach Fang:</b> Fänger dürfen nicht direkt im selben Fahrzeug folgen und warten 5 Minuten (Ausnahme bei 30-Min.-Takt: Weiterfahrt bis zum nächsten Knotenpunkt).</li>
+                    <li><b>Verkehrsmittel:</b> Busse, Straßenbahnen, Regionalverkehr sowie <b>Nextbikes</b> (sofern aktiviert; max. 30 Min. pro Runde, Nachweis über Buchungshistorie auf Anfrage).</li>
+                    <li><b>Kein Aufteilen:</b> Alle Teammitglieder bleiben während des gesamten Spiels zusammen.</li>
+                </ul>
+            </div>
+        </details>
+
+        <details class="vcd-accordion vcd-accordion--orange">
+            <summary>5. Fänger Powerup-Shop &amp; „Catch the Admin“</summary>
+            <div class="vcd-accordion-body">
+                <ul class="vcd-arrow-list">
+                    <li><b>Tokens:</b> Aktive Fänger erhalten automatisch Tokens im Spielverlauf (Standard: 1 Token/Minute).</li>
+                    <li><b>Taktische Powerups:</b> Haltestellen-Radar, Eigene Fänger-Mission, Zwangsausstieg, Plattfuß (Nextbike), Telemetrie-Scan, Fänger-Allianz, Bonus-Sabotage, Haltestellen-Veto, Baustelle und Kopfgeld.</li>
+                    <li><b>Kopfgeld:</b> Das Zielteam wird sofort gewarnt; die Wertung startet erst 5 Minuten nach Aktivierung.</li>
+                    <li><b>Catch the Admin:</b> Falls aktiviert, deckt ihr den Admin-Standort für 1 Min. pro Token auf. Der Admin darf nicht gezielt ausweichen, bewegt sich aber regulär weiter.</li>
+                </ul>
+            </div>
+        </details>
+
+        <details class="vcd-accordion">
+            <summary>6. Browser-Benachrichtigungen (Web Push) &amp; Datenschutz</summary>
+            <div class="vcd-accordion-body">
+                <ul class="vcd-arrow-list">
+                    <li><b>Web Push:</b> Im Team-Dashboard unter <b>Setup</b> aktivierbar (auf iOS bitte vorher über <i>Teilen → Zum Home-Bildschirm</i> installieren). Alle 6 Kategorien lassen sich individuell filtern.</li>
+                    <li><b>Datenschutz (Art. 6 Abs. 1 lit. a DSGVO):</b> Alle erhobenen GPS- und Spielverlaufsdaten dienen ausschließlich der Durchführung des Spiels und werden auf Anfrage nach Spielende vollständig gelöscht.</li>
+                    <li><b>Verantwortlicher:</b> {{ branding.contact_name }}, {{ branding.organization_name }} (<a href="mailto:{{ branding.contact_email }}">{{ branding.contact_email }}</a>).</li>
+                </ul>
+            </div>
+        </details>
+    </div>
+</main>
+{% endblock %}

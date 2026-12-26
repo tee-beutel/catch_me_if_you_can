@@ -1,0 +1,13 @@
+.env
+__pycache__/
+*.pyc
+venv/
+.venv/
+traccar_runtime/
+traccar_data/
+game.db
+game.db-shm
+game.db-wal
+log.json
+log.json.tmp
+.idea/

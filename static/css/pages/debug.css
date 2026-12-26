@@ -1,0 +1,73 @@
+/* Dark Dispatch Theme for Debug & Subsystem Monitor */
+body.debug-theme {
+    background: #0F1A1F;
+    color: #E3EEF2;
+}
+
+.debug-theme .vcd-card,
+.debug-theme .vcd-accordion {
+    background: #16252C;
+    border-color: #29414C;
+    color: #E3EEF2;
+}
+
+.debug-theme .vcd-accordion > summary {
+    background: #1B2E37;
+    color: #E3EEF2;
+}
+
+.debug-theme .vcd-accordion > summary:hover {
+    background: #233B46;
+}
+
+.debug-theme .vcd-accordion-body {
+    border-top-color: #29414C;
+}
+
+.debug-theme .vcd-table td {
+    border-bottom-color: #29414C;
+}
+
+.debug-theme .vcd-table tbody tr:nth-child(even) {
+    background: #1B2C34;
+}
+
+.debug-theme .vcd-input,
+.debug-theme .vcd-select {
+    background: #0F1A1F;
+    color: #E3EEF2;
+    border-color: #355462;
+}
+
+.debug-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--sp-3);
+    margin-bottom: var(--sp-4);
+}
+
+.debug-kpi {
+    background: #16252C;
+    border: 1px solid #29414C;
+    border-top: 3px solid var(--vcd-petrol);
+    padding: var(--sp-3);
+}
+
+.debug-kpi--green {
+    border-top-color: var(--vcd-green);
+}
+
+.debug-kpi--orange {
+    border-top-color: var(--vcd-orange);
+}
+
+.debug-pre {
+    background: #0A1215;
+    border: 1px solid #29414C;
+    padding: 10px;
+    font-family: monospace;
+    font-size: 0.78rem;
+    overflow-x: auto;
+    max-height: 260px;
+    color: #CDECEE;
+}

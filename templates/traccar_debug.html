@@ -1,1039 +1,138 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Traccar Diagnose & Systemstatus</title>
-    <!-- Chart.js zur Darstellung der CPU- und RAM-Verlaufsgraphen -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        :root {
-            --bg: #0f172a;
-            --card: #1e293b;
-            --border: #334155;
-            --text: #f8fafc;
-            --muted: #94a3b8;
-            --green: #22c55e;
-            --red: #ef4444;
-            --amber: #f59e0b;
-            --blue: #3b82f6;
-        }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
-            background: var(--bg);
-            color: var(--text);
-            padding: 24px;
-            line-height: 1.5;
-        }
-        .container { max-width: 1100px; margin: 0 auto; }
-        header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 24px;
-            padding-bottom: 16px;
-            border-bottom: 1px solid var(--border);
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-        h1 { font-size: 1.5rem; display: flex; align-items: center; gap: 10px; }
-        .btn {
-            background: var(--blue);
-            color: #fff;
-            border: none;
-            padding: 10px 18px;
-            border-radius: 6px;
-            font-weight: 600;
-            cursor: pointer;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.92rem;
-            transition: opacity 0.15s;
-        }
-        .btn:hover { opacity: 0.9; }
-        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-        .btn-secondary { background: var(--border); }
-        .btn-green { background: var(--green); color: #052e16; }
-        .btn-red { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid var(--red); }
-        .btn-orange { background: #ea580c; color: #fff; }
+{% extends "base.html" %}
+{% from "partials/accordion_macros.html" import accordion %}
 
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-            gap: 20px;
-            margin-bottom: 20px;
-        }
-        .card {
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 20px;
-        }
-        .card h2 {
-            font-size: 1.05rem;
-            margin-bottom: 14px;
-            color: var(--muted);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .status-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
-            padding: 8px 0;
-            border-bottom: 1px solid rgba(255,255,255,0.06);
-        }
-        .status-row:last-child { border-bottom: none; }
-        .badge {
-            padding: 3px 10px;
-            border-radius: 999px;
-            font-size: 0.78rem;
-            font-weight: 700;
-            text-align: right;
-        }
-        .badge-ok { background: rgba(34, 197, 94, 0.2); color: var(--green); }
-        .badge-err { background: rgba(239, 68, 68, 0.2); color: var(--red); }
-        .badge-warn { background: rgba(245, 158, 11, 0.2); color: var(--amber); }
+{% block title %}Diagnose & Subsystem-Monitor — Catch Me If You Can{% endblock %}
 
-        table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 10px; }
-        th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
-        th { color: var(--muted); font-weight: 600; }
-        code { background: rgba(0,0,0,0.35); padding: 2px 6px; border-radius: 4px; font-size: 0.82rem; }
-        .empty { color: var(--muted); font-style: italic; padding: 12px 0; }
-        details summary { cursor: pointer; color: var(--blue); font-weight: 600; }
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/debug.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{% endblock %}
 
-        .chart-container {
-            margin-top: 16px;
-            border-top: 1px solid var(--border);
-            padding-top: 14px;
-        }
-        .chart-box {
-            background: rgba(0, 0, 0, 0.25);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 6px;
-            padding: 8px 10px;
-            margin-bottom: 12px;
-            height: 80px;
-            position: relative;
-        }
-        .chart-title {
-            font-size: 0.78rem;
-            color: var(--muted);
-            text-transform: uppercase;
-            font-weight: 700;
-            margin-bottom: 4px;
-            display: flex;
-            justify-content: space-between;
-        }
-    </style>
-</head>
-<body>
-<div class="container">
-    <header>
-        <h1>🛰️ Traccar Diagnose & Systemstatus</h1>
-        <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-            <span id="st-last-update" style="color: var(--muted); font-size: 0.9rem; font-family: monospace;">Letztes Update: -</span>
-            <button class="btn btn-secondary" onclick="loadStatus()">🔄 Status aktualisieren</button>
-            <a class="btn btn-secondary" href="/adminconsole-{{ admin_url }}">⬅️ Zurück zum Admin-Panel</a>
+{% block body_class %}debug-theme{% endblock %}
+
+{% block body %}
+<header class="vcd-header" style="background:#16252C;border-bottom-color:var(--vcd-petrol);">
+    <div class="vcd-header-inner">
+        <div class="vcd-header-brand">
+            <h1 class="vcd-header-title">Diagnose- & Subsystem-Leitstelle</h1>
+            <div class="vcd-header-sub">{{ branding.organization_name }}</div>
         </div>
-    </header>
-
-    <div class="grid">
-        <!-- Systemstatus -->
-        <div class="card">
-            <h2>1. Verbindungs- & API-Status</h2>
-            <div class="status-row">
-                <span>Traccar API (Port 8082)</span>
-                <span id="st-api" class="badge badge-warn">Prüfe...</span>
-            </div>
-            <div class="status-row">
-                <span>GPS OsmAnd-Eingang (Port 5055)</span>
-                <span id="st-osmand" class="badge badge-warn">Prüfe...</span>
-            </div>
-            <div class="status-row">
-                <span>Konfigurierter API-User (.env)</span>
-                <code id="st-user">-</code>
-            </div>
-            <div class="status-row">
-                <span>Geräte in Traccar registriert</span>
-                <strong id="st-dev-count">-</strong>
-            </div>
-            <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 8px;">
-                <button class="btn btn-secondary" style="width: 100%; justify-content: center;" onclick="forceSync()">
-                    🔁 Teams jetzt manuell mit Traccar synchronisieren
-                </button>
-                <button id="btn-reset" class="btn btn-red" style="width: 100%; justify-content: center;" onclick="hardResetTraccar()">
-                    🧨 Traccar-Container & DB komplett zurücksetzen
-                </button>
-            </div>
+        <nav class="vcd-header-nav">
+            <a href="{{ url_for('admin.admin_console', admin_slug=admin_slug) }}">Admin-Konsole</a>
+            <a href="{{ url_for('admin.admin_settings', admin_slug=admin_slug) }}">Einstellungen</a>
+        </nav>
+        {% if branding.logo_dark %}
+        <div class="vcd-logo-box" style="background:#16252C;border-color:var(--vcd-petrol);">
+            <img src="{{ url_for('static', filename=branding.logo_dark) }}" alt="VCD Logo">
         </div>
+        {% endif %}
+    </div>
+</header>
 
-        <!-- Traccar Prozess Status -->
-        <div class="card">
-            <h2>Traccar Prozess-Status</h2>
-            <div class="status-row">
-                <span>Traccar Java-Prozess</span>
-                <span id="st-proc" class="badge badge-warn">Prüfe...</span>
-            </div>
-            <div class="status-row">
-                <span>Java (JRE) Installation</span>
-                <span id="st-java" class="badge badge-warn">Prüfe...</span>
-            </div>
-            <div class="status-row">
-                <span>Traccar Server (.jar)</span>
-                <span id="st-jar" class="badge badge-warn">Prüfe...</span>
-            </div>
-            <div class="status-row">
-                <span>Konfiguration (traccar.xml)</span>
-                <span id="st-xml" class="badge badge-warn">Prüfe...</span>
-            </div>
-            <div class="status-row">
-                <span>H2-Datenbank (lokal)</span>
-                <span id="st-db" class="badge badge-warn">Prüfe...</span>
-            </div>
-            <button id="btn-restart-services" class="btn btn-orange" style="width: 100%; justify-content: center; margin-top: 14px;">🔄 Flask & Traccar neustarten</button>
-            
-            <!-- NEU: Update-Button und Konsolen-Fenster -->
-            <button id="btn-run-update" class="btn btn-blue" style="width: 100%; justify-content: center; margin-top: 10px; background-color: var(--blue);" onclick="runUpdateScript()">
-                📥 update.py ausführen
-            </button>
-
-            <div id="update-console-container" style="display: none; margin-top: 14px; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 6px; border: 1px solid var(--border);">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <span style="font-size: 0.85rem; color: var(--muted); font-weight: bold;">Konsolenoutput (update.py)</span>
-                    <button class="btn btn-secondary" style="padding: 2px 8px; font-size: 0.75rem;" onclick="document.getElementById('update-console-container').style.display='none'">X</button>
-                </div>
-                <pre id="update-console-output" style="font-size: 0.8rem; color: #10b981; overflow-x: auto; max-height: 300px; white-space: pre-wrap; margin: 0; font-family: monospace;"></pre>
-            </div>
-        </div>
-
-        <!-- Allgemeiner System- & Spielstatus -->
-        <div class="card">
-            <h2>Allgemeiner Spielstatus</h2>
-            <div class="status-row">
-                <span>Spieldatenbank (game.db)</span>
-                <span id="st-gamedb" class="badge badge-ok">Prüfe...</span>
-            </div>
-            <div class="status-row">
-                <span>Aktuelle Spielphase</span>
-                <strong id="st-phase">-</strong>
-            </div>
-            <div class="status-row">
-                <span>Registrierte Teams</span>
-                <strong id="st-teams">-</strong>
-            </div>
-            <div class="status-row">
-                <span>Aktive Python-Threads</span>
-                <code id="st-threads">-</code>
-            </div>
-            <div class="status-row">
-                <span>Python Version</span>
-                <code id="st-python">-</code>
-            </div>
-        </div>
-        
-        <!-- Hardware & System Metriken -->
-        <div class="card">
-            <h2>Hardware & System Metriken</h2>
-            <div class="status-row">
-                <span>Hostname</span>
-                <strong id="st-node">-</strong>
-            </div>
-            <div class="status-row">
-                <span>Betriebssystem</span>
-                <strong id="st-os">-</strong>
-            </div>
-            <div class="status-row">
-                <span>CPU Auslastung</span>
-                <span id="st-cpu" class="badge badge-warn">Prüfe...</span>
-            </div>
-            <div class="status-row">
-                <span>RAM Auslastung</span>
-                <span id="st-ram" class="badge badge-warn">Prüfe...</span>
-            </div>
-            <div class="status-row">
-                <span>Festplatte (Root)</span>
-                <span id="st-disk" class="badge badge-warn">Prüfe...</span>
-            </div>
-            <div class="status-row">
-                <span>Akku (Laptop)</span>
-                <span id="st-batt" class="badge badge-warn">Prüfe...</span>
-            </div>
-            <div class="status-row">
-                <span>Netzwerk / WLAN</span>
-                <span id="st-wlan" class="badge badge-warn">Prüfe...</span>
-            </div>
-
-            <!-- Verlaufsgraphen für CPU und RAM -->
-            <div class="chart-container">
-                <div class="chart-title"><span>CPU Verlauf</span><span id="chart-cpu-val">- %</span></div>
-                <div class="chart-box">
-                    <canvas id="cpuChart"></canvas>
-                </div>
-                
-                <div class="chart-title" style="margin-top: 8px;"><span>RAM Verlauf</span><span id="chart-ram-val">- %</span></div>
-                <div class="chart-box">
-                    <canvas id="ramChart"></canvas>
-                </div>
-            </div>
-            
-            <!-- Ausklappbare Zusatzmetriken -->
-            <div style="margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 10px;">
-                <details id="det-net">
-                    <summary>🌐 Netzwerk-Traffic (Gesamt)</summary>
-                    <div id="content-net" style="margin-top: 6px; font-size: 0.85rem; background: rgba(0,0,0,0.35); padding: 8px 10px; border-radius: 4px;">
-                        Lade Traffic...
-                    </div>
-                </details>
-
-                <details id="det-temps">
-                    <summary>🌡️ Temperaturen & Lüfter</summary>
-                    <div id="content-temps" style="margin-top: 6px; font-size: 0.85rem; background: rgba(0,0,0,0.35); padding: 8px 10px; border-radius: 4px;">
-                        Lade Sensoren...
-                    </div>
-                </details>
-
-                <details id="det-procs">
-                    <summary>⚙️ Top Prozesse</summary>
-                    <div style="margin-top: 6px; font-size: 0.82rem; background: rgba(0,0,0,0.35); padding: 8px 10px; border-radius: 4px;">
-                        <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-                            <button id="btn-proc-ram" type="button" class="btn" style="padding: 3px 10px; font-size: 0.78rem; background: var(--blue);" onclick="setProcessSort('ram')">Nach RAM</button>
-                            <button id="btn-proc-cpu" type="button" class="btn btn-secondary" style="padding: 3px 10px; font-size: 0.78rem; background: var(--border);" onclick="setProcessSort('cpu')">Nach CPU</button>
-                        </div>
-                        <div id="content-procs">
-                            Lade Prozesse...
-                        </div>
-                    </div>
-                </details>
-            </div>
-        </div>
-
-        <!-- === SUBPATH_CONFIG_CARD === -->
-        <!-- URL- & Subpfad-Konfiguration -->
-        <div class="card">
-            <h2>URL- &amp; Subpfad-Konfiguration</h2>
-            <div class="status-row">
-                <span>Erkannter Proxy-Prefix</span>
-                <code id="url-det-hdr">-</code>
-            </div>
-            <div class="status-row">
-                <span>Aktive Website-URL</span>
-                <code id="url-det-base" style="word-break: break-all;">-</code>
-            </div>
-            <div class="status-row">
-                <span>Aktive Positions-URL</span>
-                <code id="url-det-pos" style="word-break: break-all;">-</code>
-            </div>
-
-            <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 10px;">
-                <div>
-                    <label style="display:block; font-size:0.82rem; color:var(--muted); margin-bottom:4px;">Website-Subpfad Modus</label>
-                    <select id="cfg-base-mode" onchange="toggleUrlConfigInputs()" style="width:100%; padding:8px; background:#0f172a; color:#f8fafc; border:1px solid var(--border); border-radius:4px;">
-                        <option value="auto">Automatisch (Proxy-Header X-Forwarded-Prefix / sonst Root)</option>
-                        <option value="manual">Manuell festlegen</option>
-                    </select>
-                </div>
-                <div id="cfg-base-manual-wrap" style="display:none;">
-                    <label style="display:block; font-size:0.82rem; color:var(--muted); margin-bottom:4px;">Fester Website-Subpfad (leer oder "/" für direkt unter :443, sonst z. B. "/catchme")</label>
-                    <input type="text" id="cfg-base-path" placeholder="/catchme oder /" style="width:100%; padding:8px; background:#0f172a; color:#f8fafc; border:1px solid var(--border); border-radius:4px;">
-                </div>
-
-                <div>
-                    <label style="display:block; font-size:0.82rem; color:var(--muted); margin-bottom:4px;">Traccar Positions-Endpunkt Modus</label>
-                    <select id="cfg-pos-mode" onchange="toggleUrlConfigInputs()" style="width:100%; padding:8px; background:#0f172a; color:#f8fafc; border:1px solid var(--border); border-radius:4px;">
-                        <option value="auto">Automatisch (&lt;Website-URL&gt;/position)</option>
-                        <option value="manual">Manuell festlegen</option>
-                    </select>
-                </div>
-                <div id="cfg-pos-manual-wrap" style="display:none;">
-                    <label style="display:block; font-size:0.82rem; color:var(--muted); margin-bottom:4px;">Positions-Pfad, Port oder volle URL (z. B. "/catchme/position", "/position", ":5055" oder "https://...")</label>
-                    <input type="text" id="cfg-pos-target" placeholder="/catchme/position oder :5055" style="width:100%; padding:8px; background:#0f172a; color:#f8fafc; border:1px solid var(--border); border-radius:4px;">
-                </div>
-
-                <button class="btn btn-green" style="width:100%; justify-content:center; margin-top:4px;" onclick="saveUrlConfig()">
-                    💾 URL- &amp; Positions-Pfade speichern
-                </button>
-            </div>
-        </div>
-
-        <!-- Logging & Export -->
-        <div class="card">
-            <h2>Logging & Diagnose-Export</h2>
-            <div class="status-row">
-                <span>Traccar API (traccar_api)</span>
-                <label style="position: relative; display: inline-block; width: 44px; height: 22px; cursor: pointer;">
-                    <input type="checkbox" id="log-toggle-traccar_api" onchange="toggleLogging('traccar_api')" style="opacity: 0; width: 0; height: 0;">
-                    <span id="log-slider-traccar_api" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #334155; transition: .2s; border-radius: 22px;"></span>
-                    <span id="log-circle-traccar_api" style="position: absolute; content: ''; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; transition: .2s; border-radius: 50%;"></span>
-                </label>
-            </div>
-            <div class="status-row">
-                <span>GPS Hintergrund-Worker (gps_background_worker)</span>
-                <label style="position: relative; display: inline-block; width: 44px; height: 22px; cursor: pointer;">
-                    <input type="checkbox" id="log-toggle-gps_background_worker" onchange="toggleLogging('gps_background_worker')" style="opacity: 0; width: 0; height: 0;">
-                    <span id="log-slider-gps_background_worker" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #334155; transition: .2s; border-radius: 22px;"></span>
-                    <span id="log-circle-gps_background_worker" style="position: absolute; content: ''; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; transition: .2s; border-radius: 50%;"></span>
-                </label>
-            </div>
-            <div class="status-row">
-                <span>HTTP Requests (requests)</span>
-                <label style="position: relative; display: inline-block; width: 44px; height: 22px; cursor: pointer;">
-                    <input type="checkbox" id="log-toggle-requests" onchange="toggleLogging('requests')" style="opacity: 0; width: 0; height: 0;">
-                    <span id="log-slider-requests" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #334155; transition: .2s; border-radius: 22px;"></span>
-                    <span id="log-circle-requests" style="position: absolute; content: ''; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; transition: .2s; border-radius: 50%;"></span>
-                </label>
-            </div>
-            <div class="status-row">
-                <span>Spielaktionen (game_actions)</span>
-                <label style="position: relative; display: inline-block; width: 44px; height: 22px; cursor: pointer;">
-                    <input type="checkbox" id="log-toggle-game_actions" onchange="toggleLogging('game_actions')" style="opacity: 0; width: 0; height: 0;">
-                    <span id="log-slider-game_actions" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #334155; transition: .2s; border-radius: 22px;"></span>
-                    <span id="log-circle-game_actions" style="position: absolute; content: ''; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; transition: .2s; border-radius: 50%;"></span>
-                </label>
-            </div>
-            <div class="status-row">
-                <span>Server-Status Metriken (server_status)</span>
-                <label style="position: relative; display: inline-block; width: 44px; height: 22px; cursor: pointer;">
-                    <input type="checkbox" id="log-toggle-server_status" onchange="toggleLogging('server_status')" style="opacity: 0; width: 0; height: 0;">
-                    <span id="log-slider-server_status" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #334155; transition: .2s; border-radius: 22px;"></span>
-                    <span id="log-circle-server_status" style="position: absolute; content: ''; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; transition: .2s; border-radius: 50%;"></span>
-                </label>
-            </div>
-            <div style="margin-top: 14px;">
-                <a id="btn-download-log" class="btn btn-secondary" style="width: 100%; justify-content: center;" href="/api/traccar_debug/{{ admin_url }}/download_log">
-                    📥 Download log.json
-                </a>
-            </div>
-        </div>
+<main class="vcd-container">
+    <div class="debug-kpi-grid">
+        <div id="kpi-traccar" class="debug-kpi">Lade Traccar...</div>
+        <div id="kpi-nextbike" class="debug-kpi debug-kpi--green">Lade Nextbike...</div>
+        <div id="kpi-push" class="debug-kpi">Lade Web-Push...</div>
+        <div id="kpi-telegram" class="debug-kpi debug-kpi--orange">Lade Telegram...</div>
     </div>
 
-    <div class="grid">
-        <!-- Registrierte Geräte in Traccar -->
-        <div class="card">
-            <h2>Registrierte Geräte in Traccar</h2>
-            <div id="devices-container">
-                <p class="empty">Lade Geräte...</p>
-            </div>
-        </div>
-
-        <!-- Letzte Webhook-Eingänge in Python -->
-        <div class="card">
-            <h2>Letzte Eingänge bei /api/traccar (Python)</h2>
-            <div id="webhooks-container">
-                <p class="empty">Noch keine GPS-Pakete empfangen.</p>
-            </div>
-        </div>
+    {% call accordion('dbg_traccar', 'Traccar & GPS-Engine', 'Port 8082 / 5055', open=true) %}
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+        <button id="btn-dbg-traccar-sync" class="vcd-btn vcd-btn--sm vcd-btn--green">Geräte manuell synchronisieren</button>
+        <button id="btn-dbg-traccar-reset" class="vcd-btn vcd-btn--sm vcd-btn--danger">Traccar Hard-Reset (H2)</button>
     </div>
-</div>
+    <div id="dbg-webhooks"></div>
+    {% endcall %}
 
+    {% call accordion('dbg_nextbike', 'Nextbike API Monitor', '12h Städte / 35s Live') %}
+    <button id="btn-dbg-nb-refresh" class="vcd-btn vcd-btn--sm vcd-btn--green" style="margin-bottom:10px;">Nextbike-Cache jetzt aktualisieren &amp; testen</button>
+    <table class="vcd-table">
+        <thead><tr><th>Stadt</th><th>Cache-Alter</th><th>Stationen</th><th>Free-Bikes</th><th>Latenz</th><th>Status</th></tr></thead>
+        <tbody id="dbg-nextbike-details"></tbody>
+    </table>
+    {% endcall %}
+
+    {% call accordion('dbg_push', 'Web-Push / VAPID & Telegram Monitor', 'Zähler & Tests') %}
+    <p id="dbg-push-warning"></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btn-dbg-push-test" class="vcd-btn vcd-btn--sm">Admin Test-Push senden</button>
+        <button id="btn-dbg-tg-test" class="vcd-btn vcd-btn--sm vcd-btn--orange">Telegram Test-Nachricht senden</button>
+    </div>
+    {% endcall %}
+
+    {% call accordion('dbg_powerups', 'Powerup- & Token-Engine Monitor', 'Aktive Effekte & Debug') %}
+    <table class="vcd-table">
+        <thead><tr><th>ID</th><th>Powerup</th><th>Käufer</th><th>Ziel</th><th>Restzeit</th><th>Status</th><th>Debug</th></tr></thead>
+        <tbody id="dbg-powerups-body"></tbody>
+    </table>
+    {% endcall %}
+
+    {% call accordion('dbg_workers', 'Hintergrund-Worker & Daten-Caches', 'Heartbeats, SQLite WAL & GTFS') %}
+    <p id="dbg-caches-info"></p>
+    <table class="vcd-table">
+        <thead><tr><th>Worker</th><th>Letzter Heartbeat</th><th>Läufe</th><th>Dauer</th><th>Fehler</th></tr></thead>
+        <tbody id="dbg-workers-body"></tbody>
+    </table>
+    {% endcall %}
+
+    {% call accordion('dbg_hardware', 'Hardware, Netzwerk-Traffic & Top-10 Prozesse', 'Chart.js & psutil') %}
+    <canvas id="debug-sys-chart" height="90"></canvas>
+    <p id="dbg-traffic-info" style="margin:12px 0;"></p>
+    <div style="display:flex;gap:8px;margin-bottom:8px;">
+        <button id="btn-dbg-sort-cpu" class="vcd-btn vcd-btn--sm">Sortieren: CPU</button>
+        <button id="btn-dbg-sort-ram" class="vcd-btn vcd-btn--sm vcd-btn--outline">Sortieren: RAM</button>
+    </div>
+    <table class="vcd-table">
+        <thead><tr><th>PID</th><th>Prozess</th><th>CPU %</th><th>RAM %</th></tr></thead>
+        <tbody id="dbg-procs-body"></tbody>
+    </table>
+    {% endcall %}
+
+    {% call accordion('dbg_routing', 'URL- & Subpfad-Routing + Proxy-Header', 'SCRIPT_NAME & Traccar URL') %}
+    <div class="vcd-grid-2">
+        <div class="vcd-field">
+            <label>Website-Subpfad Modus</label>
+            <select id="dbg-subpath-mode" class="vcd-select">
+                <option value="auto">auto (X-Forwarded-Prefix)</option>
+                <option value="manual">manual</option>
+            </select>
+        </div>
+        <div class="vcd-field"><label>Manueller Subpfad (z. B. /catchme)</label><input id="dbg-manual-subpath" class="vcd-input"></div>
+        <div class="vcd-field">
+            <label>Traccar Positions-URL Modus</label>
+            <select id="dbg-traccar-mode" class="vcd-select">
+                <option value="auto">auto</option>
+                <option value="manual">manual</option>
+            </select>
+        </div>
+        <div class="vcd-field"><label>Manuelle Traccar-URL</label><input id="dbg-manual-traccar" class="vcd-input"></div>
+    </div>
+    <button id="btn-dbg-routing-save" class="vcd-btn vcd-btn--sm vcd-btn--green" style="margin-bottom:10px;">Routing speichern</button>
+    <pre id="dbg-proxy-pre" class="debug-pre"></pre>
+    {% endcall %}
+
+    {% call accordion('dbg_logs', 'Granulares Logging & Wartung (update.py / Neustart)', 'log.json Export') %}
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+        {% for cat in ['traccar_api', 'gps_background_worker', 'requests', 'game_actions', 'powerups', 'nextbike_api', 'web_push', 'server_status'] %}
+        <label><input type="checkbox" data-log-toggle="{{ cat }}" checked> {{ cat }}</label>
+        {% endfor %}
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <a class="vcd-btn vcd-btn--sm" href="{{ url_for('debug.api_debug_logs_download', admin_slug=admin_slug) }}">log.json herunterladen</a>
+        <button id="btn-dbg-logs-clear" class="vcd-btn vcd-btn--sm vcd-btn--outline">Logs leeren</button>
+        <button id="btn-dbg-update" class="vcd-btn vcd-btn--sm vcd-btn--green">update.py ausführen</button>
+        <button id="btn-dbg-restart" class="vcd-btn vcd-btn--sm vcd-btn--danger">Flask &amp; Traccar neustarten</button>
+    </div>
+    <pre id="dbg-update-out" class="debug-pre"></pre>
+    <pre id="dbg-logs-pre" class="debug-pre"></pre>
+    {% endcall %}
+</main>
+{% endblock %}
+
+{% block scripts %}
 <script>
-    const ADMIN_SLUG = "{{ admin_url }}";
-
-    // --- CHART.JS SETUP & HISTORIE ---
-    const maxDataPoints = 30;
-    const baseChartConfig = {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: { duration: 0 },
-        scales: {
-            x: { display: false },
-            y: {
-                min: 0,
-                max: 100,
-                grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                ticks: { display: false }
-            }
-        },
-        plugins: {
-            legend: { display: false },
-            tooltip: { enabled: false }
-        }
-    };
-
-    const cpuChart = new Chart(document.getElementById('cpuChart').getContext('2d'), {
-        type: 'line',
-        data: {
-            labels: Array(maxDataPoints).fill(''),
-            datasets: [{
-                data: Array(maxDataPoints).fill(0),
-                borderColor: '#38bdf8',
-                backgroundColor: 'rgba(56, 189, 248, 0.2)',
-                fill: true,
-                tension: 0.3,
-                pointRadius: 0,
-                borderWidth: 1.5
-            }]
-        },
-        options: baseChartConfig
-    });
-
-    const ramChart = new Chart(document.getElementById('ramChart').getContext('2d'), {
-        type: 'line',
-        data: {
-            labels: Array(maxDataPoints).fill(''),
-            datasets: [{
-                data: Array(maxDataPoints).fill(0),
-                borderColor: '#22c55e',
-                backgroundColor: 'rgba(34, 197, 94, 0.2)',
-                fill: true,
-                tension: 0.3,
-                pointRadius: 0,
-                borderWidth: 1.5
-            }]
-        },
-        options: baseChartConfig
-    });
-
-    function updateLiveCharts(cpu, ram) {
-        document.getElementById('chart-cpu-val').textContent = `${cpu}%`;
-        document.getElementById('chart-ram-val').textContent = `${ram}%`;
-
-        cpuChart.data.datasets[0].data.shift();
-        cpuChart.data.datasets[0].data.push(cpu);
-        cpuChart.update();
-
-        ramChart.data.datasets[0].data.shift();
-        ramChart.data.datasets[0].data.push(ram);
-        ramChart.update();
-    }
-
-    let currentProcessSort = 'ram';
-    let lastSysInfo = null;
-
-    function setProcessSort(sortBy) {
-        currentProcessSort = sortBy;
-        const btnRam = document.getElementById('btn-proc-ram');
-        const btnCpu = document.getElementById('btn-proc-cpu');
-        if (btnRam && btnCpu) {
-            if (sortBy === 'ram') {
-                btnRam.style.background = 'var(--blue)';
-                btnRam.classList.remove('btn-secondary');
-                btnCpu.style.background = 'var(--border)';
-                btnCpu.classList.add('btn-secondary');
-            } else {
-                btnRam.style.background = 'var(--border)';
-                btnRam.classList.add('btn-secondary');
-                btnCpu.style.background = 'var(--blue)';
-                btnCpu.classList.remove('btn-secondary');
-            }
-        }
-        if (lastSysInfo) {
-            renderTopProcesses(lastSysInfo);
-        }
-    }
-
-    function renderTopProcesses(sysInfo) {
-        const procContainer = document.getElementById('content-procs');
-        if (!procContainer || !sysInfo) return;
-        const procs = (currentProcessSort === 'cpu')
-            ? (sysInfo.top_processes_cpu || [])
-            : (sysInfo.top_processes_ram || []);
-
-        if (procs.length > 0) {
-            let pHtml = '<table style="margin-top:0;"><thead><tr><th>PID</th><th>Name</th><th>CPU</th><th>RAM</th></tr></thead><tbody>';
-            procs.forEach(p => {
-                pHtml += `<tr><td>${p.pid}</td><td>${p.name}</td><td>${p.cpu_percent}%</td><td>${p.memory_percent}%</td></tr>`;
-            });
-            pHtml += '</tbody></table>';
-            procContainer.innerHTML = pHtml;
-        } else {
-            procContainer.innerHTML = '<span style="color: var(--muted);">Keine Prozessdaten verfügbar</span>';
-        }
-    }
-
-    let lastUpdateTime = null;
-
-    function updateCountup() {
-        const el = document.getElementById('st-last-update');
-        if (!el) return;
-        if (lastUpdateTime === null) {
-            el.textContent = "Letztes Update: -";
-            return;
-        }
-        const diffSeconds = Math.max(0, Math.floor((Date.now() - lastUpdateTime) / 1000));
-        const m = Math.floor(diffSeconds / 60);
-        const s = diffSeconds % 60;
-        el.textContent = `Letztes Update: ${m}m ${s}s`;
-    }
-
-    async function loadStatus() {
-        const openDetails = {};
-        document.querySelectorAll('details').forEach(el => {
-            if (el.id) openDetails[el.id] = el.open;
-        });
-
-        try {
-            const res = await fetch(`/api/traccar_debug/${ADMIN_SLUG}/status`);
-            const data = await res.json();
-
-            const apiBadge = document.getElementById('st-api');
-            if (data.api_online) {
-                apiBadge.textContent = "ONLINE & AUTHENTIFIZIERT";
-                apiBadge.className = "badge badge-ok";
-            } else {
-                apiBadge.textContent = data.api_error || "OFFLINE / FEHLER";
-                apiBadge.className = "badge badge-err";
-            }
-
-            const osmandBadge = document.getElementById('st-osmand');
-            if (data.osmand_port_open) {
-                osmandBadge.textContent = "OFFEN (PORT 5055)";
-                osmandBadge.className = "badge badge-ok";
-            } else {
-                osmandBadge.textContent = "NICHT ERREICHBAR";
-                osmandBadge.className = "badge badge-err";
-            }
-
-            document.getElementById('st-user').textContent = data.traccar_user || "-";
-            document.getElementById('st-dev-count').textContent = data.devices ? data.devices.length : 0;
-
-            const procBadge = document.getElementById('st-proc');
-            if (data.process_running) {
-                procBadge.textContent = `LÄUFT (PID: ${data.process_pid})`;
-                procBadge.className = "badge badge-ok";
-            } else {
-                procBadge.textContent = "GESTOPPT / FEHLT";
-                procBadge.className = "badge badge-err";
-            }
-
-            const javaBadge = document.getElementById('st-java');
-            if (data.java_installed) {
-                javaBadge.textContent = "VORHANDEN";
-                javaBadge.className = "badge badge-ok";
-            } else {
-                javaBadge.textContent = "NICHT GEFUNDEN";
-                javaBadge.className = "badge badge-err";
-            }
-
-            const jarBadge = document.getElementById('st-jar');
-            if (data.jar_exists) {
-                jarBadge.textContent = "OK";
-                jarBadge.className = "badge badge-ok";
-            } else {
-                jarBadge.textContent = "FEHLT";
-                jarBadge.className = "badge badge-err";
-            }
-
-            const xmlBadge = document.getElementById('st-xml');
-            if (data.xml_exists) {
-                xmlBadge.textContent = "OK";
-                xmlBadge.className = "badge badge-ok";
-            } else {
-                xmlBadge.textContent = "FEHLT";
-                xmlBadge.className = "badge badge-err";
-            }
-
-            const dbBadge = document.getElementById('st-db');
-            if (data.db_exists) {
-                dbBadge.textContent = "ANGELEGT";
-                dbBadge.className = "badge badge-ok";
-            } else {
-                dbBadge.textContent = "LEER / FEHLT";
-                dbBadge.className = "badge badge-warn";
-            }
-
-            const gameDbBadge = document.getElementById('st-gamedb');
-            gameDbBadge.textContent = data.game_db_size_kb > 0 ? `${data.game_db_size_kb} KB` : "FEHLT";
-            gameDbBadge.className = data.game_db_size_kb > 0 ? "badge badge-ok" : "badge badge-err";
-
-            const phaseEl = document.getElementById('st-phase');
-            phaseEl.textContent = data.game_phase ? data.game_phase.toUpperCase() : "-";
-            if (data.game_phase === 'game') phaseEl.style.color = 'var(--green)';
-            else if (data.game_phase === 'inactive') phaseEl.style.color = 'var(--muted)';
-            else phaseEl.style.color = 'var(--amber)';
-
-            document.getElementById('st-teams').textContent = data.num_teams !== undefined ? data.num_teams : "-";
-            document.getElementById('st-threads').textContent = data.active_threads || "-";
-            document.getElementById('st-python').textContent = data.python_version || "-";
-            
-            // --- HARDWARE METRIKEN AKTUALISIEREN ---
-            if (data.sys_info) {
-                if (document.getElementById('st-node')) {
-                    document.getElementById('st-node').textContent = data.sys_info.node || "-";
-                }
-                document.getElementById('st-os').textContent = data.sys_info.os;
-
-                const cpuBadge = document.getElementById('st-cpu');
-                cpuBadge.textContent = `${data.sys_info.cpu_percent}% (${data.sys_info.cpu_cores} Cores)`;
-                cpuBadge.className = data.sys_info.cpu_percent > 85 ? "badge badge-err" : "badge badge-ok";
-
-                const ramBadge = document.getElementById('st-ram');
-                ramBadge.textContent = `${data.sys_info.ram_percent}% (${data.sys_info.ram_total_gb} GB)`;
-                ramBadge.className = data.sys_info.ram_percent > 85 ? "badge badge-warn" : "badge badge-ok";
-
-                const diskBadge = document.getElementById('st-disk');
-                diskBadge.textContent = `${data.sys_info.disk_percent}% (${data.sys_info.disk_total_gb} GB)`;
-                diskBadge.className = data.sys_info.disk_percent > 90 ? "badge badge-err" : "badge badge-ok";
-
-                const battBadge = document.getElementById('st-batt');
-                if (data.sys_info.battery_percent !== null) {
-                    const status = data.sys_info.battery_plugged ? "⚡ Lädt" : "🔋 Akku";
-                    battBadge.textContent = `${data.sys_info.battery_percent}% (${status})`;
-                    battBadge.className = data.sys_info.battery_percent < 20 && !data.sys_info.battery_plugged ? "badge badge-warn" : "badge badge-ok";
-                } else {
-                    battBadge.textContent = "Kein Akku / Server";
-                    battBadge.className = "badge badge-warn";
-                    battBadge.style.background = "transparent";
-                    battBadge.style.color = "var(--muted)";
-                }
-
-                const wlanBadge = document.getElementById('st-wlan');
-                if (data.sys_info.wifi_ssid !== "Nicht verfügbar") {
-                    wlanBadge.textContent = data.sys_info.wifi_signal 
-                        ? `${data.sys_info.wifi_ssid} (${data.sys_info.wifi_signal})` 
-                        : data.sys_info.wifi_ssid;
-                    wlanBadge.className = "badge badge-ok";
-                    wlanBadge.style.background = "";
-                    wlanBadge.style.color = "";
-                } else {
-                    wlanBadge.textContent = "Nicht verbunden";
-                    wlanBadge.className = "badge badge-warn";
-                    wlanBadge.style.background = "transparent";
-                    wlanBadge.style.color = "var(--muted)";
-                }
-
-                // Graphen füttern
-                updateLiveCharts(data.sys_info.cpu_percent, data.sys_info.ram_percent);
-
-                // Netzwerk Traffic befüllen
-                document.getElementById('content-net').innerHTML = `
-                    <div style="margin-bottom: 8px;">
-                        <strong style="color: var(--text);">Nur diese Python-App:</strong><br>
-                        📤 Gesendet: <b>${data.sys_info.net_io.app_sent_mb} MB</b><br>
-                        📥 Empfangen: <b>${data.sys_info.net_io.app_recv_mb} MB</b>
-                    </div>
-                    <div style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px;">
-                        <strong style="color: var(--text);">Gesamter Server:</strong><br>
-                        📤 Gesendet: <b>${data.sys_info.net_io.sys_sent_mb} MB</b><br>
-                        📥 Empfangen: <b>${data.sys_info.net_io.sys_recv_mb} MB</b>
-                    </div>
-                `;
-
-                // Temperaturen befüllen
-                const tempContainer = document.getElementById('content-temps');
-                if (data.sys_info.temperatures.length > 0 || data.sys_info.fans.length > 0) {
-                    let tHtml = "";
-                    data.sys_info.temperatures.forEach(t => {
-                        tHtml += `<div>• ${t.label}: <b>${t.current}°C</b></div>`;
-                    });
-                    data.sys_info.fans.forEach(f => {
-                        tHtml += `<div>• Lüfter ${f.label}: <b>${f.current} RPM</b></div>`;
-                    });
-                    tempContainer.innerHTML = tHtml;
-                } else {
-                    tempContainer.innerHTML = '<span style="color: var(--muted);">Keine Temperatursensoren verfügbar</span>';
-                }
-
-                // Prozesse befüllen
-                lastSysInfo = data.sys_info;
-                renderTopProcesses(data.sys_info);
-            }
-
-            renderDevices(data.devices || []);
-            renderWebhooks(data.recent_webhooks || []);
-            lastUpdateTime = Date.now();
-            updateCountup();
-        } catch (err) {
-            console.error("Fehler beim Status-Abruf:", err);
-        } finally {
-            for (const [id, isOpen] of Object.entries(openDetails)) {
-                const el = document.getElementById(id);
-                if (el) el.open = isOpen;
-            }
-        }
-    }
-
-    function renderDevices(devices) {
-        const container = document.getElementById('devices-container');
-        if (!devices.length) {
-            container.innerHTML = '<p class="empty">Keine Geräte in Traccar vorhanden.</p>';
-            return;
-        }
-        let html = '<table><thead><tr><th>ID</th><th>Name</th><th>UniqueId (Slug)</th><th>Status</th></tr></thead><tbody>';
-        for (const d of devices) {
-            const statusClass = d.status === 'online' ? 'badge-ok' : 'badge-warn';
-            html += `<tr>
-                <td>${d.id}</td>
-                <td><strong>${d.name}</strong></td>
-                <td><code>${d.uniqueId}</code></td>
-                <td><span class="badge ${statusClass}">${d.status || 'unknown'}</span></td>
-            </tr>`;
-        }
-        html += '</tbody></table>';
-        container.innerHTML = html;
-    }
-
-    function renderWebhooks(logs) {
-        const openPayloads = new Set();
-        document.querySelectorAll('#webhooks-container details').forEach((el, index) => {
-            if (el.open) openPayloads.add(index);
-        });
-
-        const container = document.getElementById('webhooks-container');
-        if (!logs.length) {
-            container.innerHTML = '<p class="empty">Noch keine Pakete bei /api/traccar angekommen.</p>';
-            return;
-        }
-        let html = '<table><thead><tr><th>Zeit</th><th>Kennung (ID)</th><th>Inhalt</th><th>Ergebnis</th></tr></thead><tbody>';
-        for (let i = 0; i < logs.length; i++) {
-            const entry = logs[i];
-            const badgeClass = entry.matched ? 'badge-ok' : 'badge-warn';
-            const latStr = entry.lat != null ? Number(entry.lat).toFixed(5) : '-';
-            const lonStr = entry.lon != null ? Number(entry.lon).toFixed(5) : '-';
-            const battStr = entry.batteryLevel != null ? `${Number(entry.batteryLevel).toFixed(1)} %` : '-';
-            const chargeStr = entry.charge != null ? (entry.charge ? 'Lädt' : 'Entlädt') : '-';
-            const motionStr = entry.motion != null ? (entry.motion ? 'Ja' : 'Nein') : '-';
-            const speedStr = entry.speed != null ? `${Number(entry.speed).toFixed(2)} m/s` : '-';
-            const altStr = entry.altitude != null ? `${Number(entry.altitude).toFixed(1)} m` : '-';
-            const courseStr = entry.course != null ? `${Math.round(entry.course)}°` : '-';
-            const accStr = entry.accuracy != null ? `${Number(entry.accuracy).toFixed(1)} m` : '-';
-
-            const isOpenAttr = openPayloads.has(i) ? 'open' : '';
-
-            const payloadDetails = `
-                <details ${isOpenAttr}>
-                    <summary style="cursor: pointer; color: var(--blue); font-weight: 600;">Payload ansehen</summary>
-                    <div style="margin-top: 6px; font-size: 0.82rem; background: rgba(0,0,0,0.35); padding: 8px 10px; border-radius: 4px; line-height: 1.6;">
-                        <div><b>Koordinaten:</b> ${latStr}, ${lonStr}</div>
-                        <div><b>Akkustand:</b> ${battStr} (${chargeStr})</div>
-                        <div><b>Bewegung:</b> ${motionStr}</div>
-                        <div><b>Geschwindigkeit:</b> ${speedStr}</div>
-                        <div><b>Höhe:</b> ${altStr}</div>
-                        <div><b>Kurs:</b> ${courseStr}</div>
-                        <div><b>Genauigkeit:</b> ${accStr}</div>
-                    </div>
-                </details>
-            `;
-
-            html += `<tr>
-                <td>${entry.time_str}</td>
-                <td><code>${entry.identifier}</code></td>
-                <td>${payloadDetails}</td>
-                <td><span class="badge ${badgeClass}">${entry.status}</span></td>
-            </tr>`;
-        }
-        html += '</tbody></table>';
-        container.innerHTML = html;
-    }
-
-    async function forceSync() {
-        const res = await fetch(`/api/traccar_debug/${ADMIN_SLUG}/sync`, { method: 'POST' });
-        const data = await res.json();
-        await loadStatus();
-        alert(data.success ? "✅ Synchronisation erfolgreich durchgeführt!" : "❌ Synchronisation fehlgeschlagen: " + (data.error || ""));
-    }
-
-    async function hardResetTraccar() {
-        if (!confirm("Möchtest du den Traccar-Server und dessen interne H2-Datenbank wirklich komplett zurücksetzen und mit den .env-Zugangsdaten neu initialisieren?")) {
-            return;
-        }
-        const btn = document.getElementById('btn-reset');
-        btn.disabled = true;
-        btn.textContent = "⏳ Server & DB werden neu aufgebaut (ca. 10–15s)...";
-        try {
-            const res = await fetch(`/api/traccar_debug/${ADMIN_SLUG}/hard_reset`, { method: 'POST' });
-            const data = await res.json();
-            await loadStatus();
-            if (data.success) {
-                alert("✅ Traccar wurde frisch zurückgesetzt, mit den .env-Daten eingerichtet und synchronisiert!");
-            } else {
-                alert("⚠️ Hinweis: " + (data.error || "Server startet noch."));
-            }
-        } catch (e) {
-            alert("Fehler beim Reset: " + e);
-        } finally {
-            btn.disabled = false;
-            btn.textContent = "🧨 Traccar-Container & DB komplett zurücksetzen";
-        }
-    }
-
-    const LOG_CATEGORIES = ['traccar_api', 'gps_background_worker', 'requests', 'game_actions', 'server_status'];
-
-    function updateSwitchUI(category, enabled) {
-        const slider = document.getElementById(`log-slider-${category}`);
-        const circle = document.getElementById(`log-circle-${category}`);
-        if (!slider || !circle) return;
-
-        if (enabled) {
-            slider.style.backgroundColor = 'var(--green)';
-            circle.style.transform = 'translateX(22px)';
-        } else {
-            slider.style.backgroundColor = '#334155';
-            circle.style.transform = 'translateX(0)';
-        }
-    }
-
-    async function fetchLogStatus() {
-        try {
-            const res = await fetch(`/api/traccar_debug/${ADMIN_SLUG}/log_settings`);
-            const data = await res.json();
-            if (data.success && data.settings) {
-                LOG_CATEGORIES.forEach(cat => {
-                    const enabled = Boolean(data.settings[cat]);
-                    const checkbox = document.getElementById(`log-toggle-${cat}`);
-                    if (checkbox) checkbox.checked = enabled;
-                    updateSwitchUI(cat, enabled);
-                });
-            }
-        } catch (e) {
-            console.error("Fehler beim Laden des Log-Status", e);
-        }
-    }
-
-    async function toggleLogging(category) {
-        if (category) {
-            const checkbox = document.getElementById(`log-toggle-${category}`);
-            const enabled = checkbox ? checkbox.checked : false;
-            updateSwitchUI(category, enabled);
-        }
-
-        const currentSettings = {};
-        LOG_CATEGORIES.forEach(cat => {
-            const cb = document.getElementById(`log-toggle-${cat}`);
-            currentSettings[cat] = cb ? cb.checked : false;
-            if (!category) updateSwitchUI(cat, currentSettings[cat]);
-        });
-
-        try {
-            const res = await fetch(`/api/traccar_debug/${ADMIN_SLUG}/log_settings`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ settings: currentSettings, category: category, enabled: category ? currentSettings[category] : undefined })
-            });
-            const data = await res.json();
-            if (data.success && data.settings) {
-                LOG_CATEGORIES.forEach(cat => {
-                    const isSet = Boolean(data.settings[cat]);
-                    const cb = document.getElementById(`log-toggle-${cat}`);
-                    if (cb) cb.checked = isSet;
-                    updateSwitchUI(cat, isSet);
-                });
-            }
-        } catch (e) {
-            alert("Fehler beim Speichern der Log-Einstellung: " + e);
-        }
-    }
-
-    document.getElementById('btn-restart-services').addEventListener('click', async () => {
-        if (!confirm("Möchten Sie die Dienste wirklich neustarten?")) return;
-
-        try {
-            await fetch('/adminconsole-{{ admin_url }}/api/restart_flask', { method: 'POST' });
-            alert("Neustartbefehl gesendet. Seite wird in 5 Sekunden neu geladen...");
-            setTimeout(() => { location.reload(); }, 5000);
-        } catch (err) {
-            alert("Fehler beim Neustarten.");
-        }
-    });
-
-    async function runUpdateScript() {
-        if (!confirm("Möchtest du update.py jetzt ausführen?")) return;
-
-        const btn = document.getElementById('btn-run-update');
-        const container = document.getElementById('update-console-container');
-        const output = document.getElementById('update-console-output');
-
-        btn.disabled = true;
-        btn.textContent = "⏳ update.py wird ausgeführt...";
-        container.style.display = 'block';
-        output.textContent = "Starte Skript... bitte warten (dies kann einen Moment dauern).\n";
-        output.style.color = 'var(--muted)';
-
-        try {
-            const res = await fetch(`/api/traccar_debug/${ADMIN_SLUG}/run_update`, { method: 'POST' });
-            const data = await res.json();
-
-            if (data.success) {
-                // Bei Erfolg oder fehlerfreiem Skriptablauf den Output anzeigen
-                output.style.color = data.returncode === 0 ? '#10b981' : '#ef4444'; 
-                output.textContent = data.output || "Kein Output generiert.";
-                
-                if (data.returncode !== 0) {
-                    output.textContent += `\n\nBeendet mit Fehlercode: ${data.returncode}`;
-                }
-            } else {
-                output.style.color = '#ef4444';
-                output.textContent = `Fehler: ${data.error}`;
-            }
-        } catch (e) {
-            output.style.color = '#ef4444';
-            output.textContent = `Fehler beim Request: ${e}`;
-        } finally {
-            btn.disabled = false;
-            btn.innerHTML = "📥 update.py ausführen";
-        }
-    }
-
-    // === SUBPATH_CONFIG_JS ===
-    function toggleUrlConfigInputs() {
-        const baseManual = document.getElementById('cfg-base-mode').value === 'manual';
-        const posManual = document.getElementById('cfg-pos-mode').value === 'manual';
-        document.getElementById('cfg-base-manual-wrap').style.display = baseManual ? 'block' : 'none';
-        document.getElementById('cfg-pos-manual-wrap').style.display = posManual ? 'block' : 'none';
-    }
-
-    function applyUrlConfigResponse(data) {
-        if (!data || !data.success) return;
-        const cfg = data.config || {};
-        const det = data.detected || {};
-        document.getElementById('cfg-base-mode').value = cfg.base_path_mode || 'auto';
-        document.getElementById('cfg-base-path').value = cfg.base_path || '/';
-        document.getElementById('cfg-pos-mode').value = cfg.position_mode || 'auto';
-        document.getElementById('cfg-pos-target').value = cfg.position_target || '/position';
-        document.getElementById('url-det-hdr').textContent = det.forwarded_prefix || '(kein Header -> Root)';
-        document.getElementById('url-det-base').textContent = det.public_base_url || '-';
-        document.getElementById('url-det-pos').textContent = det.traccar_position_url || '-';
-        toggleUrlConfigInputs();
-    }
-
-    async function fetchUrlConfig() {
-        try {
-            const res = await fetch(`/api/traccar_debug/${ADMIN_SLUG}/url_config`);
-            const data = await res.json();
-            applyUrlConfigResponse(data);
-        } catch (e) {
-            console.error("Fehler beim Laden der URL-Konfiguration:", e);
-        }
-    }
-
-    async function saveUrlConfig() {
-        const payload = {
-            base_path_mode: document.getElementById('cfg-base-mode').value,
-            base_path: document.getElementById('cfg-base-path').value.trim(),
-            position_mode: document.getElementById('cfg-pos-mode').value,
-            position_target: document.getElementById('cfg-pos-target').value.trim()
-        };
-        try {
-            const res = await fetch(`/api/traccar_debug/${ADMIN_SLUG}/url_config`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-            const data = await res.json();
-            if (data.success) {
-                applyUrlConfigResponse(data);
-                alert(`✅ Gespeichert!\n\nWebsite: ${data.detected.public_base_url}\nPosition: ${data.detected.traccar_position_url}\n\nHinweis: Lade die Seite ggf. unter der neuen Adresse neu.`);
-            } else {
-                alert("❌ Fehler: " + (data.error || "Unbekannt"));
-            }
-        } catch (e) {
-            alert("❌ Netzwerkfehler beim Speichern: " + e);
-        }
-    }
-
-    fetchUrlConfig();
-
-    fetchLogStatus();
-    loadStatus();
-    setInterval(loadStatus, 5000);
-    setInterval(updateCountup, 1000);
+window.DEBUG_CTX = { adminSlug: {{ admin_slug|tojson }} };
 </script>
-</body>
-</html>
+<script type="module" src="{{ url_for('static', filename='js/pages/debug.js') }}"></script>
+{% endblock %}

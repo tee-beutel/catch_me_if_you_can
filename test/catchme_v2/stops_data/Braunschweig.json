@@ -1,0 +1,507 @@
+{
+    "Broitzem, Turmstraße ": {
+        "factor": 1,
+        "lat": 52.23432,
+        "lon": 10.482177
+    },
+    "Gliesmarode, Bahnhof ": {
+        "factor": 1,
+        "lat": 52.277102,
+        "lon": 10.548836
+    },
+    "Heidberg, Erfurtplatz": {
+        "factor": 1,
+        "lat": 52.230148,
+        "lon": 10.536415
+    },
+    "Heidberg, Klinikum Salzdahlumer Straße ": {
+        "factor": 1,
+        "lat": 52.237238,
+        "lon": 10.543394
+    },
+    "Hochschulviertel, Pockelsstraße ": {
+        "factor": 1,
+        "lat": 52.275566,
+        "lon": 10.52792
+    },
+    "Hondelage, Hegerdorfstraße": {
+        "alternative": {
+            "factor": 2,
+            "lat": 52.314577,
+            "lon": 10.607851,
+            "name": "Hondelage, Dammstraße"
+        },
+        "factor": 2,
+        "lat": 52.312006,
+        "lon": 10.604471
+    },
+    "Innenstadt, Friedrich-Wilhelm-Platz": {
+        "alternative": {
+            "factor": 0.5,
+            "lat": 52.261386,
+            "lon": 10.521241,
+            "name": "Innenstadt, Friedrich-Wilhelm-Straße"
+        },
+        "factor": 0.5,
+        "lat": 52.260371,
+        "lon": 10.519283
+    },
+    "Innenstand, Rathaus": {
+        "alternative": {
+            "factor": 0,
+            "lat": 52.26188,
+            "lon": 10.525785,
+            "name": "Innenstand, Schloss"
+        },
+        "factor": 0,
+        "lat": 52.264942,
+        "lon": 10.526414
+    },
+    "Kanzlerfeld, Paracelsusstraße": {
+        "factor": 1,
+        "lat": 52.284676,
+        "lon": 10.457083
+    },
+    "Kralenriede, Steinriedendamm": {
+        "alternative": {
+            "factor": 1,
+            "lat": 52.30015,
+            "lon": 10.542004,
+            "name": "Kralenriede, Michelfelderplatz"
+        },
+        "factor": 1,
+        "lat": 52.303148,
+        "lon": 10.541801
+    },
+    "Lamme, Backhausweg": {
+        "factor": 1.5,
+        "lat": 52.267312,
+        "lon": 10.443009
+    },
+    "Lehndorf, Saarplatz": {
+        "lat": 52.275544,
+        "lon": 10.479568,
+        "factor": 1,
+        "alternative": {
+            "name": "Lehndorf, In den Rosenäckern",
+            "lat": 52.2715,
+            "lon": 10.481957,
+            "factor": 1
+        }
+    },
+    "Leiferde, Thiedenbacher Weg": {
+        "factor": 1.5,
+        "lat": 52.207514,
+        "lon": 10.503147
+    },
+    "Lindenberg, Dedekindstraße ": {
+        "factor": 1,
+        "lat": 52.243111,
+        "lon": 10.565993
+    },
+    "Mascherode, Hinter den Hainen": {
+        "alternative": {
+            "factor": 1.5,
+            "lat": 52.221805,
+            "lon": 10.565798,
+            "name": "Mascherode, Am Kalkwerk"
+        },
+        "factor": 1.5,
+        "lat": 52.225178,
+        "lon": 10.568486
+    },
+    "Melverode, Trakehnenstraße": {
+        "factor": 1,
+        "lat": 52.222326,
+        "lon": 10.523482
+    },
+    "Querum, Essener Straße": {
+        "alternative": {
+            "factor": 1,
+            "lat": 52.304889,
+            "lon": 10.569717,
+            "name": "Querum, Peterskamp"
+        },
+        "factor": 1,
+        "lat": 52.290037,
+        "lon": 10.561455
+    },
+    "Radeklint, Inselwall": {
+        "factor": 1,
+        "lat": 52.267714,
+        "lon": 10.515086
+    },
+    "Rautheim, Paxmannstraße": {
+        "factor": 1,
+        "lat": 52.242828,
+        "lon": 10.582813
+    },
+    "Riddagshausen, Kreuzteich": {
+        "factor": 1,
+        "lat": 52.270156,
+        "lon": 10.571656
+    },
+    "Rühme, Lincolnsiedling": {
+        "factor": 1,
+        "lat": 52.311261,
+        "lon": 10.51497
+    },
+    "Rüningen, Hahnenkleestraße": {
+        "factor": 1,
+        "lat": 52.219678,
+        "lon": 10.502133
+    },
+    "Schwarzer Berg, Stadion": {
+        "factor": 1,
+        "lat": 52.290855,
+        "lon": 10.518743
+    },
+    "Siegfriedviertel, Siegfriedstraße": {
+        "alternative": {
+            "factor": 1,
+            "lat": 52.28782,
+            "lon": 10.527042,
+            "name": "Siegfriedviertel, Nibelungenplatz"
+        },
+        "factor": 1,
+        "lat": 52.286929,
+        "lon": 10.538746
+    },
+    "Stiddien, Stiddien": {
+        "factor": 2,
+        "lat": 52.225858,
+        "lon": 10.45824
+    },
+    "Stöckheim, Stöckheimer Markt": {
+        "factor": 1,
+        "lat": 52.213311,
+        "lon": 10.522036
+    },
+    "Südstadt, Welfenplatz ": {
+        "factor": 1,
+        "lat": 52.233952,
+        "lon": 10.55887
+    },
+    "Thune, Am Kanal": {
+        "alternative": {
+            "factor": 2,
+            "lat": 52.337418,
+            "lon": 10.508923,
+            "name": "Thune, Krugplatz"
+        },
+        "factor": 2,
+        "lat": 52.332806,
+        "lon": 10.510361
+    },
+    "Timmerlah, Georg-Althaus-Straße": {
+        "factor": 2.5,
+        "lat": 52.243057,
+        "lon": 10.449569
+    },
+    "Veltenhof, Ernst-Böhme-Straße": {
+        "factor": 1.5,
+        "lat": 52.310623,
+        "lon": 10.493818
+    },
+    "Viewegsgarten, Helmstedter Straße": {
+        "factor": 1,
+        "lat": 52.255132,
+        "lon": 10.561639
+    },
+    "Viewegsgarten, Steintor": {
+        "factor": 1,
+        "lat": 52.262828,
+        "lon": 10.535026
+    },
+    "Volkmarode, Grenzweg": {
+        "alternative": {
+            "factor": 1.5,
+            "lat": 52.290738,
+            "lon": 10.593824,
+            "name": "Volkmarode, Ziegelwiese"
+        },
+        "factor": 1,
+        "lat": 52.284949,
+        "lon": 10.583787
+    },
+    "Waggum, Breitenhop": {
+        "alternative": {
+            "factor": 2,
+            "lat": 52.325828,
+            "lon": 10.558851,
+            "name": "Waggum, Feuerbrunnen"
+        },
+        "factor": 2,
+        "lat": 52.327831,
+        "lon": 10.560116
+    },
+    "Waggum, Flugunfalluntersuchungsstelle": {
+        "factor": 1,
+        "lat": 52.313731,
+        "lon": 10.553109
+    },
+    "Watenbüttel, Am Grasplatz": {
+        "factor": 1.5,
+        "lat": 52.30529,
+        "lon": 10.466807
+    },
+    "Weddel, Bahnhof": {
+        "factor": 2.5,
+        "lat": 52.269118,
+        "lon": 10.623494
+    },
+    "Wenden, Heideblick ": {
+        "factor": 1,
+        "lat": 52.326002,
+        "lon": 10.508736
+    },
+    "Westliches Ringgebiet, Madamenweg": {
+        "factor": 1,
+        "lat": 52.260621,
+        "lon": 10.502168
+    },
+    "Westliches Ringgebiet, Otto-von-Guerike-Straße": {
+        "factor": 1,
+        "lat": 52.246038,
+        "lon": 10.512087
+    },
+    "Weststadt, Isarstraße": {
+        "alternative": {
+            "factor": 1,
+            "lat": 52.24854,
+            "lon": 10.472353,
+            "name": "Weststadt, Rheinring"
+        },
+        "factor": 1,
+        "lat": 52.242671,
+        "lon": 10.479952
+    },
+    "Wolfenbüttel, Ahlumer Straße": {
+        "factor": 1.5,
+        "lat": 52.164853,
+        "lon": 10.55206
+    },
+    "Wolfenbüttel, Ernst-Moritz-Arndt-Straße": {
+        "factor": 2,
+        "lat": 52.15503,
+        "lon": 10.511191
+    },
+    "Wolfenbüttel, Exer Süd": {
+        "factor": 2,
+        "lat": 52.177871,
+        "lon": 10.558448
+    },
+    "Wolfenbüttel, Kornmarkt ": {
+        "factor": 1,
+        "lat": 52.161959,
+        "lon": 10.536003
+    },
+    "Wolfenbüttel, Mittelweg": {
+        "factor": 1,
+        "lat": 52.174772,
+        "lon": 10.539271
+    },
+    "Zuckerberg, Bebelhof": {
+        "alternative": {
+            "factor": 1,
+            "lat": 52.24067,
+            "lon": 10.527779,
+            "name": "Zuckerberg, Richmondweg"
+        },
+        "factor": 1,
+        "lat": 52.24422,
+        "lon": 10.535501
+    },
+    "_geofence_outer": [
+        [
+            52.331457,
+            10.566444
+        ],
+        [
+            52.328097,
+            10.583954
+        ],
+        [
+            52.32584,
+            10.59082
+        ],
+        [
+            52.322322,
+            10.600176
+        ],
+        [
+            52.319264,
+            10.614166
+        ],
+        [
+            52.314327,
+            10.620003
+        ],
+        [
+            52.30876,
+            10.625496
+        ],
+        [
+            52.304243,
+            10.626526
+        ],
+        [
+            52.300986,
+            10.625153
+        ],
+        [
+            52.295628,
+            10.618458
+        ],
+        [
+            52.290689,
+            10.619144
+        ],
+        [
+            52.284593,
+            10.622406
+        ],
+        [
+            52.281861,
+            10.626698
+        ],
+        [
+            52.279023,
+            10.64043
+        ],
+        [
+            52.273661,
+            10.64043
+        ],
+        [
+            52.265923,
+            10.637512
+        ],
+        [
+            52.251831,
+            10.663948
+        ],
+        [
+            52.236472,
+            10.665665
+        ],
+        [
+            52.211423,
+            10.656738
+        ],
+        [
+            52.194575,
+            10.644379
+        ],
+        [
+            52.176457,
+            10.640945
+        ],
+        [
+            52.16592,
+            10.628929
+        ],
+        [
+            52.155591,
+            10.61142
+        ],
+        [
+            52.140199,
+            10.567131
+        ],
+        [
+            52.137246,
+            10.547218
+        ],
+        [
+            52.14041,
+            10.533485
+        ],
+        [
+            52.144838,
+            10.516319
+        ],
+        [
+            52.147158,
+            10.50499
+        ],
+        [
+            52.150953,
+            10.488853
+        ],
+        [
+            52.158753,
+            10.475807
+        ],
+        [
+            52.168449,
+            10.475807
+        ],
+        [
+            52.188256,
+            10.457611
+        ],
+        [
+            52.21416,
+            10.445251
+        ],
+        [
+            52.22658,
+            10.440788
+        ],
+        [
+            52.242363,
+            10.439758
+        ],
+        [
+            52.268628,
+            10.428257
+        ],
+        [
+            52.297848,
+            10.430832
+        ],
+        [
+            52.309614,
+            10.433578
+        ],
+        [
+            52.312345,
+            10.468941
+        ],
+        [
+            52.324843,
+            10.456409
+        ],
+        [
+            52.331773,
+            10.466022
+        ],
+        [
+            52.335448,
+            10.498981
+        ],
+        [
+            52.341746,
+            10.505676
+        ],
+        [
+            52.34374,
+            10.519409
+        ],
+        [
+            52.334398,
+            10.527821
+        ]
+    ],
+    "Ölper, Am Mühlengraben": {
+        "factor": 1,
+        "lat": 52.28457,
+        "lon": 10.501411
+    },
+    "Östliches Ringebiet, Prinz-Albrecht-Park": {
+        "factor": 1,
+        "lat": 52.264234,
+        "lon": 10.551638
+    }
+}
